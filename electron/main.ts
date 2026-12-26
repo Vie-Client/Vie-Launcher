@@ -216,17 +216,17 @@ function createMainWindow(): void {
         fs.writeFileSync(path.join(captureDir, 'launching.png'), launchImg.toPNG());
         await mainWindow!.webContents.executeJavaScript('window.__viePreviewLaunch?.(false)');
 
-        // Capture 5 deterministic living spline-skinned dragon keyframes (9.2s)
+        // Capture 5 deterministic Blender Cycles cinema dragon keyframes (8.8s)
         const splashFrames: Array<[string, number, number]> = [
-          ['splash-ascend-1.png', 1.45, 300],
-          ['splash-ascend-fast.png', 4.25, 260],
-          ['splash-stop.png', 5.65, 260],
-          ['splash-orbit-front.png', 7.15, 260],
-          ['splash-orbit-back.png', 8.20, 280],
+          ['splash-ascend-1.png', 1.47, 260],
+          ['splash-ascend-fast.png', 4.13, 240],
+          ['splash-stop.png', 5.47, 240],
+          ['splash-orbit-front.png', 7.13, 240],
+          ['splash-orbit-back.png', 8.23, 260],
         ];
         for (const [fname, seekSec, waitMs] of splashFrames) {
           await mainWindow!.webContents.executeJavaScript(`window.__vieShowSplash?.(true, false, ${seekSec})`);
-          // Wait for GLB mesh to load & finish rendering
+          // Wait for cinema video seeked frame (or 3D fallback mesh) to finish rendering
           for (let tries = 0; tries < 40; tries++) {
             const ready = await mainWindow!.webContents.executeJavaScript(
               'document.querySelector("[data-dragon-loaded=\\"true\\"]") !== null',

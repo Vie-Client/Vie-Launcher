@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import vieIntroVideo from '../../assets/vie-intro.webm';
+import vieDragonCinemaVideo from '../../assets/vie-dragon-cinema.webm';
 import vieDragonLogo from '../../assets/vie-logo.png';
+import { soundEngine } from '../../audio/soundEngine';
 import { DragonIntro3D } from './DragonIntro3D';
 import { useI18n } from '../../i18n/I18nContext';
 
@@ -13,6 +14,8 @@ interface LauncherSplashProps {
   onDone: () => void;
 }
 
+const CINEMA_DURATION_SEC = 8.8;
+
 export function LauncherSplash({
   appReady,
   reduceMotion,
@@ -23,15 +26,22 @@ export function LauncherSplash({
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const doneRef = useRef(false);
+  const phaseTriggeredRef = useRef<{ ascend: boolean; stop: boolean; orbit: boolean }>({
+    ascend: false,
+    stop: false,
+    orbit: false,
+  });
+
   const [introDone, setIntroDone] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [videoReady, setVideoReady] = useState(false);
   const [webglError, setWebglError] = useState(false);
-  const [progress, setProgress] = useState(18);
+  const [progress, setProgress] = useState(12);
 
   const isSeeking = seekTimeSec !== null && seekTimeSec !== undefined;
-  const use3DDragon = !reduceMotion && !forceDragonMode && !webglError;
-  const useVideoFallback = !use3DDragon && !reduceMotion && !forceDragonMode && !videoError;
-  const showStaticEmblem = !use3DDragon && !useVideoFallback;
+  const useCinemaVideo = !reduceMotion && !forceDragonMode && !videoError;
+  const use3DFallback = !useCinemaVideo && !reduceMotion && !forceDragonMode && !webglError;
+  const showStaticEmblem = !useCinemaVideo && !use3DFallback;
 
   const triggerDone = () => {
     if (isSeeking || doneRef.current) return;
@@ -39,20 +49,48 @@ export function LauncherSplash({
     onDone();
   };
 
+  // Deterministic seek capture hook for automated visual verification (--vie-capture-dir)
   useEffect(() => {
-    if (isSeeking) {
-      setProgress(Math.round(Math.min(100, Math.max(8, ((seekTimeSec ?? 0) / 9.2) * 100))));
-      return;
+    if (!useCinemaVideo || !isSeeking) return;
+    setVideoReady(false);
+    const v = videoRef.current;
+    if (!v) return;
+
+    const applySeek = () => {
+      v.pause();
+      const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : CINEMA_DURATION_SEC;
+      const target = Math.max(0, Math.min(dur - 0.04, seekTimeSec ?? 0));
+      if (Math.abs(v.currentTime - target) < 0.02 && v.readyState >= 2) {
+        setVideoReady(true);
+      } else {
+        v.currentTime = target;
+      }
+    };
+
+    if (v.readyState >= 1) {
+      applySeek();
+    } else {
+      v.addEventListener('loadedmetadata', applySeek, { once: true });
+      return () => v.removeEventListener('loadedmetadata', applySeek);
     }
-    const t1 = window.setTimeout(() => setProgress((p) => (p < 72 ? 72 : p)), 1800);
-    return () => window.clearTimeout(t1);
-  }, [isSeeking, seekTimeSec]);
+  }, [useCinemaVideo, isSeeking, seekTimeSec]);
 
   useEffect(() => {
-    if (!isSeeking && appReady) {
+    if (isSeeking) {
+      setProgress(Math.round(Math.min(100, Math.max(8, ((seekTimeSec ?? 0) / CINEMA_DURATION_SEC) * 100))));
+      return;
+    }
+    if (!useCinemaVideo) {
+      const t1 = window.setTimeout(() => setProgress((p) => (p < 72 ? 72 : p)), 1800);
+      return () => window.clearTimeout(t1);
+    }
+  }, [isSeeking, seekTimeSec, useCinemaVideo]);
+
+  useEffect(() => {
+    if (!isSeeking && appReady && (showStaticEmblem || introDone)) {
       setProgress(100);
     }
-  }, [appReady, isSeeking]);
+  }, [appReady, isSeeking, showStaticEmblem, introDone]);
 
   useEffect(() => {
     if (isSeeking) return;
@@ -84,13 +122,34 @@ export function LauncherSplash({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isSeeking]);
 
+  const handleVideoTimeUpdate = () => {
+    const v = videoRef.current;
+    if (!v || isSeeking) return;
+    const cur = v.currentTime;
+    const phases = phaseTriggeredRef.current;
+    if (cur >= 0.08 && !phases.ascend) {
+      phases.ascend = true;
+      soundEngine.playDragonIntroPhase('ascend');
+    }
+    if (cur >= 4.75 && !phases.stop) {
+      phases.stop = true;
+      soundEngine.playDragonIntroPhase('stop');
+    }
+    if (cur >= 5.95 && !phases.orbit) {
+      phases.orbit = true;
+      soundEngine.playDragonIntroPhase('orbit');
+    }
+    const pct = Math.round(Math.min(98, Math.max(12, (cur / CINEMA_DURATION_SEC) * 100)));
+    setProgress((prev) => (pct > prev ? pct : prev));
+  };
+
   return (
     <motion.div
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
       onClick={triggerDone}
-      className="fixed inset-0 z-[100] flex cursor-pointer select-none flex-col items-center justify-center bg-[#060609]"
+      className="fixed inset-0 z-[100] flex cursor-pointer select-none flex-col items-center justify-center bg-[#030408]"
       style={
         showStaticEmblem
           ? {
@@ -102,28 +161,38 @@ export function LauncherSplash({
       role="status"
       aria-label="Vie Launcher loading"
     >
-      {use3DDragon ? (
+      {useCinemaVideo ? (
+        <video
+          ref={videoRef}
+          src={vieDragonCinemaVideo}
+          autoPlay={!isSeeking}
+          muted
+          playsInline
+          preload="auto"
+          data-dragon-loaded={videoReady ? 'true' : 'false'}
+          onLoadedData={() => {
+            if (!isSeeking) {
+              setVideoReady(true);
+            }
+          }}
+          onSeeked={() => {
+            if (isSeeking) {
+              setVideoReady(true);
+            }
+          }}
+          onTimeUpdate={handleVideoTimeUpdate}
+          onEnded={() => {
+            setProgress(100);
+            setIntroDone(true);
+          }}
+          onError={() => setVideoError(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : use3DFallback ? (
         <DragonIntro3D
           seekTimeSec={seekTimeSec}
           onComplete={() => setIntroDone(true)}
           onWebGlError={() => setWebglError(true)}
-        />
-      ) : useVideoFallback ? (
-        <video
-          ref={videoRef}
-          src={vieIntroVideo}
-          autoPlay
-          muted
-          playsInline
-          preload="auto"
-          onLoadedMetadata={() => {
-            if (videoRef.current) {
-              videoRef.current.playbackRate = 1.25;
-            }
-          }}
-          onEnded={() => setIntroDone(true)}
-          onError={() => setVideoError(true)}
-          className="w-[72%] max-w-[780px] object-contain"
         />
       ) : (
         <div className="flex flex-col items-center justify-center">
@@ -140,9 +209,9 @@ export function LauncherSplash({
       <div className="pointer-events-none absolute bottom-7 left-10 right-10 z-20">
         <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
           <motion.div
-            initial={{ width: '18%' }}
+            initial={{ width: '12%' }}
             animate={{ width: `${progress}%` }}
-            transition={{ duration: isSeeking ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: isSeeking ? 0 : 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="vie-progress-shimmer h-full rounded-full"
           />
         </div>
