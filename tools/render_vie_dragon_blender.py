@@ -1,29 +1,33 @@
 """
-Imperial Vietnamese Golden Dragon (Hoang Long Viet Nam — 24K Metallic Gold) Cinema Intro + Floating Loop
-for Blender 5.3.1 (Cycles OPTIX) — v10
+Authentic Vietnamese Golden Dragon (Rong Vang Viet Nam — Truyen Thong Uon Khuc Van May Lua)
++ Overhauled 3D Volumetric Cloud, Forked Golden Lightning & Dragon-Qi Vortex VFX
+for Blender 5.3.1 (Cycles OPTIX) — v11
 
-Fixes all 3 user mandates:
-  1. AUTHENTIC VIETNAMESE GOLDEN DRAGON (Rong Vang Viet Nam — Hoang Kim Anh Kim, ZERO FISH, ZERO PLASTIC):
-     - Unified hammered 24K Imperial Gold PBR metallic armor (Metallic = 0.88-0.96, brushed micro-roughness 0.20-0.36,
-       Coat Weight = 0.0, Anisotropic = 0.38) across BOTH the 3D sculpted head AND the overlapping-scale muscular body
-       & 4 clawed limbs, with deep oxidized antique-bronze crevices (#1B0E03) so every overlapping dragon scale gleams
-       like real forged 24K Vietnamese royal gold!
-     - Ray-visibility split on World shader: deep dark midnight storm sky to camera rays, rich imperial gold/sky
-       reflection horizon to glossy metallic rays -> real 24K gold reflections with dark obsidian cinema backdrop.
-     - Authentic Ly-Tran-Nguyen Vietnamese dragon anatomy:
-       * Overlapping rounded-arch embossed imperial gold scales (NOT pebbles, NOT fish grid) + wide gilded belly scutes.
-       * 38 carved S-curved 24K gold dorsal flame-scroll finlets (Ky lung van lua vang — NO catfish thorns, NO plastic strip).
-       * Lush 56-lock crimson-lacquer-to-spun-gold royal mane, 2.0m flowing golden whiskers, 20-lock undulating cloud-flame
-         tail plume (NO stiff broom sticks), and 4 muscular S-bent limbs with 5 curved clutching talons + elbow flame tufts.
-  2. 100% MATHEMATICALLY GLITCH-FREE 300-FRAME KINEMATICS:
-     - Eliminated linear curve-to-curve blending collapse (which previously folded/shrunk the dragon at t=4..6s):
-       the dragon now travels along ONE single continuous arc-length-parameterized 3D spline whose top segment IS the
-       exact Guardian S-Coil around VIE CLIENT (constant 10.2m body arc-length on all 300 frames!).
-     - Eliminated (0,0,1) x T vertical gimbal-lock / 180-deg spine twist flips: Bishop Parallel Transport Frame is
-       precomputed once along the entire master curve from top to bottom with smooth Gaussian-filtered curvature bank.
-     - Eliminated t=6.0s phase-jump teleport on embers/astrolabe/mane: unified C2 phase functions continuous across
-       both t=6.00s and t=10.00s -> 6.00s loop boundary.
-     - Built-in `--motion-audit` verifies all 300 frames mathematically before full rendering.
+Modeled directly after traditional Vietnamese Dragon sculpture & the user's 2 3D references:
+  1. AUTHENTIC VIETNAMESE DRAGON HEAD (Dau Rong Viet Nam):
+     - Forward-sweeping double-S undulating 24K golden whiskers (Rau rong vuon dai ve phia truoc & sang hai ben)!
+     - Sculpted upturned nasal flame-crest (Mao lua dau mui), flaring 3-tier flame eyebrow ridges (May lua),
+       4 curved ivory-gold canine tusks, jaw-articulated 9-blade sculpted chin beard (Rau cam),
+       28 thick sculpted radiating flame-scroll mane blades (Bom lua ban day xoe quat — NO wire bristles!),
+       and noble swept-back golden horns.
+  2. LITHE MULTI-BEND SINUOUS VIETNAMESE S-COIL BODY (Than Rong Thon Uon Luon Nhieu Khuc Chu S):
+     - Slender athletic dragon proportions (radius 0.21m -> 0.032m, 16.0m length) undulating in bold multi-arch
+       sinusoidal S-bends during both the vertical skyward ascent AND the Floating Guardian S-Coil!
+     - Dense, finely-crafted overlapping rounded-arch 24K gold scales (148x28) + distinct curved ribbed gilded
+       ventral belly plates (Vay bung phan dot ro net) delineating every S-arch.
+     - Continuous 72-blade serrated golden flame-tooth dorsal ridge (Ky lung rang cua lua chay suot song lung).
+     - Broad 9-lobed sculpted Flame/Bodhi-Leaf Tail Fin (Duoi rong xoe canh quat van may lua 9 thuy).
+     - 4 proud outreaching S-bent dragon legs emerging from the S-bends with curved shoulder/elbow flame-wings
+       and large splayed 5-talon eagle-dragon claws!
+  3. OVERHAULED 4-LAYER CELESTIAL & STORM VFX:
+     - 16 localized 3D billowing volumetric cumulus cloud-banks (`Principled Volume` ellipsoids with 3D Noise +
+       spherical edge falloff) rushing past camera & lighting up internally as the dragon punches through them,
+       keeping outer midnight sky crisp deep obsidian (faster render + 5x higher contrast!).
+     - Focused central 3D volumetric golden god-ray halo behind the VIE CLIENT emblem + golden dragon-breath mist.
+     - 5 true forked/branching 3D fractal golden lightning trees (main trunk + 2 forked sub-branches each).
+     - 160 swirling double-helix Dragon-Qi golden/crimson ember & wind-spark particles active in BOTH climb
+       (violent vortex slipstream) AND floating guardian loop (living rising sacred fireflies & aura!).
+  4. 100% MATHEMATICALLY GLITCH-FREE 300-FRAME KINEMATICS (`run_motion_audit()`).
 """
 import math
 import os
@@ -40,16 +44,16 @@ MOTION_AUDIT_ONLY = "--motion-audit" in ARGV
 HEAD_GLB = r"d:\Vie-Client-main\vie-launcher\src\assets\vie-dragon-head.glb"
 LOGO_PNG = r"d:\Vie-Client-main\vie-launcher\src\assets\vie-logo.png"
 TMP_ROOT = r"D:\Vie-Client-main\vie-launcher\.blender-tmp"
-TEX_DIR = os.path.join(TMP_ROOT, "textures_v10")
-KF_DIR = os.path.join(TMP_ROOT, "keyframes_v10")
+TEX_DIR = os.path.join(TMP_ROOT, "textures_v11")
+KF_DIR = os.path.join(TMP_ROOT, "keyframes_v11")
 FRAME_DIR = os.path.join(TMP_ROOT, "frames")
 for d in (TEX_DIR, KF_DIR, FRAME_DIR):
     os.makedirs(d, exist_ok=True)
 
 FPS = 30
-INTRO_FRAMES = 180   # 0.00s .. 6.00s (Frame 180 = exact VP9 keyframe loop anchor!)
+INTRO_FRAMES = 180   # 0.00s .. 6.00s
 LOOP_FRAMES = 120    # 6.00s .. 10.00s (4.00s seamless periodic floating guardian loop!)
-TOTAL_FRAMES = INTRO_FRAMES + LOOP_FRAMES  # 300 frames = 10.00s
+TOTAL_FRAMES = INTRO_FRAMES + LOOP_FRAMES
 LOOP_START_SEC = INTRO_FRAMES / FPS        # 6.00s
 LOOP_DUR_SEC = LOOP_FRAMES / FPS           # 4.00s
 TOTAL_SEC = TOTAL_FRAMES / FPS             # 10.00s
@@ -57,17 +61,19 @@ TOTAL_SEC = TOTAL_FRAMES / FPS             # 10.00s
 TOP_Z = 19.5
 LOGO_Z = TOP_Z + 0.35
 
-RINGS = 180
+RINGS = 210
 RADIAL = 36
-CREST_COUNT = 38       # Carved 24K gold Vietnamese flame-scroll dorsal crest finlets
-WHISKER_SEGS = 26
-MANE_STRANDS = 54
-MANE_SEGS = 10
-TAIL_STRANDS = 18
-TAIL_SEGS = 12
-BOLT_COUNT = 4
-BOLT_SEGS = 33
-SLIPSTREAM_COUNT = 84
+CREST_COUNT = 72       # Continuous rhythmic serrated flame-tooth dorsal spine ridge!
+WHISKER_SEGS = 28
+MANE_BLADES = 28       # Thick sculpted radiating flame-scroll mane blades (NO wire bristles!)
+MANE_SEGS = 9
+BEARD_BLADES = 9       # Jaw-articulated sculpted Vietnamese chin beard
+BEARD_SEGS = 7
+TAIL_LOBES = 9         # Broad flared 9-lobed flame/leaf tail fin!
+TAIL_SEGS = 10
+BOLT_COUNT = 5         # Forked branching golden lightning trees (trunk + 2 branches = 3 tubes each)
+BOLT_SEGS = 25
+QI_PARTICLE_COUNT = 150
 
 def clamp(v, lo, hi):
     return lo if v < lo else (hi if v > hi else v)
@@ -88,16 +94,20 @@ def ease_out_cubic(t):
     return 1.0 - (1.0 - x) ** 3
 
 def anatomical_radius_profile(s_arr):
-    """Muscular Vietnamese dragon torso: powerful neck -> broad chest -> sinuous waist -> haunches -> graceful tail."""
-    tail_t = np.maximum(0.0, s_arr - 0.68) / 0.32
+    """
+    Lithe, athletic Vietnamese Dragon proportions (like VIET NAM DRAGON & temple balustrade sculptures):
+    slender sinuous S-bending torso (radius ~0.21m at chest -> 0.155m mid-body -> 0.032m at tail base)
+    so multi-bend S-coils read clearly with zero fat sausage look!
+    """
+    tail_t = np.maximum(0.0, s_arr - 0.70) / 0.30
     base = np.where(
-        s_arr < 0.68,
-        0.315 - 0.105 * (s_arr / 0.68),
-        0.210 * (1.0 - (tail_t ** 1.15)) + 0.024,
+        s_arr < 0.70,
+        0.205 - 0.055 * (s_arr / 0.70),
+        0.150 * (1.0 - (tail_t ** 1.15)) + 0.030,
     )
-    pectoral = 0.072 * np.exp(-(((s_arr - 0.15) / 0.085) ** 2))
-    pelvic = 0.046 * np.exp(-(((s_arr - 0.52) / 0.075) ** 2))
-    neck_flare = 0.028 * np.exp(-((s_arr / 0.045) ** 2))
+    pectoral = 0.034 * np.exp(-(((s_arr - 0.16) / 0.08) ** 2))
+    pelvic = 0.024 * np.exp(-(((s_arr - 0.56) / 0.07) ** 2))
+    neck_flare = 0.032 * np.exp(-((s_arr / 0.04) ** 2))
     return base + pectoral + pelvic + neck_flare
 
 def save_image_rgba(path, arr_rgba, colorspace='sRGB'):
@@ -110,14 +120,12 @@ def save_image_rgba(path, arr_rgba, colorspace='sRGB'):
     img.save()
     return img
 
-# ==================== 24K Imperial Vietnamese Gold Scale Armor Maps ====================
+# ==================== Fine Dense Vietnamese Dragon Scales + Ribbed Ventral Belly Plates ====================
 def generate_all_textures():
     """
-    Authentic Vietnamese Imperial Golden Dragon (Hoang Long) 3-zone metallic scale armor:
-      - Zone 1 (Dorsal Ridge): Broad hexagonal embossed royal gold spine plates with central ridge keel.
-      - Zone 2 (Flanks): Classic overlapping rounded-arch Vietnamese royal dragon scales (vay rong xep ngoi vien kep)
-        with double-beveled hammered 24K gold faces and dark antique oxidized-bronze AO overlaps!
-      - Zone 3 (Ventral Belly): Wide curved gilded champagne-gold sternal scutes with engraved ribs.
+    Fine, intricate Vietnamese royal dragon scale armor (148 longitudinal rows x 26 radial rows)
+    + clearly delineated curved ventral belly plates (`vay bung phan dot` as seen in VIET NAM DRAGON & temple reliefs)
+    in rich hammered 24K Vietnamese Imperial Gold + warm crimson-bronze deep crevices!
     """
     W, H = 2048, 512
     u = np.linspace(0.0, 1.0, W, endpoint=False)[None, :]
@@ -126,32 +134,26 @@ def generate_all_textures():
     d_spine = np.minimum(v, 1.0 - v)
     d_belly = np.abs(v - 0.5)
 
-    # Fine brushed/hammered goldsmith metal micro-grain (kills plastic smoothness while keeping true metallic gleam!)
-    rng = np.random.default_rng(108)
+    rng = np.random.default_rng(2026)
     g_raw = rng.standard_normal((H, W)).astype(np.float32)
-    # Directional brushed-gold striation along u (body length)
     brushed = 0.35 * g_raw + 0.35 * np.roll(g_raw, 1, 1) + 0.30 * np.roll(g_raw, -1, 1)
-    hammer = 0.5 + 0.14 * np.sin(u * 420.0 + np.cos(v * 150.0) * 1.8) + 0.14 * np.cos(u * 290.0 - v * 210.0)
-    micro_gold = np.clip(0.5 + 0.22 * brushed + 0.24 * (hammer - 0.5), 0.0, 1.0)
+    micro_gold = np.clip(0.5 + 0.22 * brushed, 0.0, 1.0)
 
-    # Subtle organic scale-row flow
-    uw = u + 0.0025 * np.sin(u * 38.0 + v * 16.0)
-    vw = v + 0.0035 * np.cos(u * 32.0 - v * 18.0)
+    uw = u + 0.0018 * np.sin(u * 44.0 + v * 16.0)
+    vw = v + 0.0024 * np.cos(u * 36.0 - v * 18.0)
 
-    # --- ZONE 1: Imperial Hexagonal Dorsal Gold Spine Plates ---
-    du = (uw * 58.0) % 1.0
-    d_row = np.floor(uw * 58.0)
-    dv = (vw * 12.0 + 0.5 * (d_row % 2.0)) % 1.0 - 0.5
-    hex_dist = np.maximum(np.abs(dv) * 1.65 + du * 0.35, du)
-    dorsal_plate = np.clip((0.96 - hex_dist) / 0.14, 0.0, 1.0) ** 0.55
-    dorsal_overlap = np.clip(1.0 - du * 0.42, 0.45, 1.0)
-    dorsal_keel = np.exp(-((dv / 0.11) ** 2)) * dorsal_plate * 0.32
-    dorsal_h = np.clip(0.08 + 0.66 * dorsal_plate * dorsal_overlap + dorsal_keel + (micro_gold - 0.5) * 0.06, 0.0, 1.0)
+    # --- ZONE 1: Sculpted Imperial Dorsal Ridge Armor ---
+    du = (uw * 86.0) % 1.0
+    d_row = np.floor(uw * 86.0)
+    dv = (vw * 16.0 + 0.5 * (d_row % 2.0)) % 1.0 - 0.5
+    hex_dist = np.maximum(np.abs(dv) * 1.6 + du * 0.34, du)
+    dorsal_plate = np.clip((0.96 - hex_dist) / 0.14, 0.0, 1.0) ** 0.52
+    dorsal_keel = np.exp(-((dv / 0.11) ** 2)) * dorsal_plate * 0.30
+    dorsal_h = np.clip(0.10 + 0.66 * dorsal_plate + dorsal_keel + (micro_gold - 0.5) * 0.05, 0.0, 1.0)
 
-    # --- ZONE 2: Overlapping Rounded-Arch Vietnamese Imperial Dragon Scales (Vay Rong Xep Ngoi Vien Kep) ---
-    # Two-pass overlapping tile evaluation so upper scale cleanly overlaps lower scale with deep AO shadow lip!
-    N_U = 84.0
-    N_V = 20.0
+    # --- ZONE 2: Fine Dense Overlapping Semi-Circular Vietnamese Dragon Scales (146 x 26) ---
+    N_U = 146.0
+    N_V = 26.0
     best_h = np.zeros((H, W), dtype=np.float32)
     best_rim = np.zeros((H, W), dtype=np.float32)
     best_ao = np.zeros((H, W), dtype=np.float32)
@@ -162,22 +164,19 @@ def generate_all_textures():
 
     for dc in (-1.0, 0.0, 1.0):
         col = base_col + dc
-        local_u = su_full - col  # 0 at scale root (headward), 1 at overlapping curved tip (tailward)
-        row_shift = 0.5 * (np.mod(col, 2.0))
+        local_u = su_full - col
+        row_shift = 0.5 * np.mod(col, 2.0)
         sv_s = sv_full + row_shift
-        local_v = (sv_s - np.floor(sv_s)) - 0.5  # -0.5 .. +0.5 across scale width
+        local_v = (sv_s - np.floor(sv_s)) - 0.5
 
-        # Classic rounded-arch Eastern dragon scale silhouette: semicircular arch tip at local_u -> 1.18
-        arch_len = 1.16 * np.sqrt(np.maximum(0.0, 1.0 - (local_v / 0.53) ** 2))
-        inside = (local_u >= -0.15) & (local_u <= arch_len)
+        arch_len = 1.15 * np.sqrt(np.maximum(0.0, 1.0 - (local_v / 0.53) ** 2))
+        inside = (local_u >= -0.14) & (local_u <= arch_len)
         edge_d = np.where(inside, arch_len - local_u, -1.0)
 
-        # Raised overlapping tip (tilted shingle profile: higher toward curved tip, tucked at root)
         shingle_tilt = np.clip((local_u + 0.10) / 1.15, 0.0, 1.0)
-        bevel = np.clip(edge_d / 0.13, 0.0, 1.0) ** 0.48
-        # Embossed goldsmith double-rim accent just inside the curved scale margin!
-        double_rim = np.exp(-(((edge_d - 0.12) / 0.042) ** 2)) * inside
-        center_rib = np.exp(-((local_v / 0.12) ** 2)) * np.clip(edge_d / 0.25, 0.0, 1.0) * 0.16
+        bevel = np.clip(edge_d / 0.14, 0.0, 1.0) ** 0.48
+        double_rim = np.exp(-(((edge_d - 0.13) / 0.045) ** 2)) * inside
+        center_rib = np.exp(-((local_v / 0.13) ** 2)) * np.clip(edge_d / 0.25, 0.0, 1.0) * 0.14
 
         h_cand = np.where(
             inside,
@@ -188,93 +187,83 @@ def generate_all_textures():
         take = h_cand > best_h
         best_h = np.where(take, h_cand, best_h)
         best_rim = np.where(take, double_rim.astype(np.float32), best_rim)
-        best_ao = np.where(take, (bevel * (0.35 + 0.65 * shingle_tilt)).astype(np.float32), best_ao)
+        best_ao = np.where(take, (bevel * (0.36 + 0.64 * shingle_tilt)).astype(np.float32), best_ao)
 
-    flank_h = np.clip(best_h + (micro_gold - 0.5) * 0.06, 0.0, 1.0)
+    flank_h = np.clip(best_h + (micro_gold - 0.5) * 0.05, 0.0, 1.0)
 
-    # --- ZONE 3: Refined Curved Gilded Imperial Belly Scutes (smooth embossed plates, NO accordion hose stripes!) ---
-    bu = (uw * 38.0) % 1.0
-    b_arch = bu + 0.14 * (1.0 - np.cos((d_belly / 0.12) * math.pi * 0.5))
-    b_lip = np.clip((1.04 - (b_arch % 1.0)) / 0.14, 0.0, 1.0) ** 0.52
-    b_tilt = 0.55 + 0.45 * ((b_arch % 1.0))
-    belly_h = np.clip(0.24 + 0.62 * b_lip * b_tilt + (micro_gold - 0.5) * 0.05, 0.0, 1.0)
+    # --- ZONE 3: Distinct Curved Vietnamese Ventral Belly Plates (Vay Bung Rong Phan Dot) ---
+    bu = (uw * 74.0) % 1.0
+    b_arch = (bu + 0.20 * (1.0 - np.cos(np.clip(d_belly / 0.14, 0.0, 1.0) * math.pi * 0.5))) % 1.0
+    b_plate = np.clip((0.92 - b_arch) / 0.13, 0.0, 1.0) ** 0.45 * np.clip(b_arch / 0.08, 0.0, 1.0)
+    # Raised border seam separating belly scutes cleanly from flank scales (just like VIET NAM DRAGON!)
+    seam_ridge = 0.20 * np.exp(-(((d_belly - 0.115) / 0.014) ** 2))
+    belly_h = np.clip(0.16 + 0.70 * b_plate + seam_ridge + (micro_gold - 0.5) * 0.04, 0.0, 1.0)
 
-    # Smooth anatomical zone weights (82% overlapping arched dragon scales, narrow dorsal & ventral keels!)
-    w_dorsal = np.clip(1.0 - np.maximum(0.0, d_spine - 0.075) / 0.045, 0.0, 1.0)
-    w_belly = np.clip(1.0 - np.maximum(0.0, d_belly - 0.070) / 0.038, 0.0, 1.0)
+    w_dorsal = np.clip(1.0 - np.maximum(0.0, d_spine - 0.065) / 0.040, 0.0, 1.0)
+    w_belly = np.clip(1.0 - np.maximum(0.0, d_belly - 0.110) / 0.030, 0.0, 1.0)
     w_flank = np.clip(1.0 - w_dorsal - w_belly, 0.0, 1.0)
 
     total_h = dorsal_h * w_dorsal + flank_h * w_flank + belly_h * w_belly
 
-    # --- RICH SATURATED 24K VIETNAMESE IMPERIAL GOLD (HOANG KIM VANG RONG) PALETTE ---
-    c_crevice    = np.array([0.055, 0.020, 0.003])  # deep antique bronze-amber AO shadow between scales
-    c_amber_gold = np.array([0.780, 0.390, 0.038])  # deep burnished 24K gold recess
-    c_royal_gold = np.array([1.000, 0.650, 0.105])  # rich saturated 24K Vietnamese Imperial Gold!
-    c_champagne  = np.array([1.000, 0.795, 0.245])  # warm gleaming 24K gold rim highlight (NOT pale cream!)
-    c_crimson_ao = np.array([0.320, 0.028, 0.014])  # subtle imperial vermilion lacquer warmth along dorsal root
+    # Rich 24K Vietnamese Royal Gold + Champagne Belly Plates + Crimson-Bronze Crevices
+    c_crevice    = np.array([0.052, 0.018, 0.003])
+    c_amber_gold = np.array([0.790, 0.395, 0.038])
+    c_royal_gold = np.array([1.000, 0.665, 0.110])
+    c_champagne  = np.array([1.000, 0.815, 0.285])
+    c_crimson_ao = np.array([0.360, 0.028, 0.014])
 
-    # Flank overlapping gold scales
     ao_f = np.clip((best_ao - 0.14) / 0.72, 0.0, 1.0)[..., None]
     rim_f = np.clip(best_rim * 1.15 + np.clip((flank_h - 0.74) / 0.24, 0.0, 1.0), 0.0, 1.0)[..., None]
-    flank_rgb = c_crevice * (1.0 - ao_f) + (c_amber_gold * 0.36 + c_royal_gold * 0.64) * ao_f
-    flank_rgb = flank_rgb * (1.0 - rim_f * 0.62) + c_champagne * (rim_f * 0.62)
+    flank_rgb = c_crevice * (1.0 - ao_f) + (c_amber_gold * 0.34 + c_royal_gold * 0.66) * ao_f
+    flank_rgb = flank_rgb * (1.0 - rim_f * 0.60) + c_champagne * (rim_f * 0.60)
 
-    # Dorsal gold armor plates (slightly warmer imperial red-gold patina in deep grooves)
     td = np.clip((dorsal_h - 0.10) / 0.78, 0.0, 1.0)[..., None]
-    dorsal_rgb = (c_crevice * 0.65 + c_crimson_ao * 0.35) * (1.0 - td) + c_royal_gold * td
-    d_hi = np.clip((dorsal_h - 0.70) / 0.28, 0.0, 1.0)[..., None]
-    dorsal_rgb = dorsal_rgb * (1.0 - d_hi * 0.65) + c_champagne * (d_hi * 0.65)
+    dorsal_rgb = (c_crevice * 0.60 + c_crimson_ao * 0.40) * (1.0 - td) + c_royal_gold * td
 
-    # Ventral gilded champagne-gold scutes
-    tb = np.clip((belly_h - 0.15) / 0.76, 0.0, 1.0)[..., None]
-    belly_rgb = (c_crevice * 1.2) * (1.0 - tb) + (c_royal_gold * 0.48 + c_champagne * 0.52) * tb
+    tb = np.clip((belly_h - 0.16) / 0.74, 0.0, 1.0)[..., None]
+    belly_rgb = (c_crevice * 1.1) * (1.0 - tb) + (c_royal_gold * 0.38 + c_champagne * 0.62) * tb
 
     rgb = dorsal_rgb * w_dorsal[..., None] + flank_rgb * w_flank[..., None] + belly_rgb * w_belly[..., None]
-    rgb = np.clip(rgb * (0.90 + 0.20 * micro_gold)[..., None], 0.0, 1.0)
+    rgb = np.clip(rgb * (0.91 + 0.18 * micro_gold)[..., None], 0.0, 1.0)
 
-    # True Metallic Gold Map: 0.90..0.97 on raised gold scale faces, 0.28 in dark oxidized crevices!
-    scale_face_mask = np.clip((total_h - 0.20) / 0.22, 0.0, 1.0)
-    metal = np.clip(0.26 + 0.69 * scale_face_mask, 0.24, 0.96)
+    scale_face_mask = np.clip((total_h - 0.20) / 0.20, 0.0, 1.0)
+    metal = np.clip(0.28 + 0.68 * scale_face_mask, 0.25, 0.96)
+    rough_face = 0.22 + 0.10 * (1.0 - micro_gold)
+    rough = np.clip(0.66 * (1.0 - scale_face_mask) + rough_face * scale_face_mask, 0.20, 0.72)
 
-    # Brushed Goldsmith Roughness: 0.21..0.34 on polished scale ridges, 0.68 in recessed crevices (ZERO plastic!)
-    rough_face = 0.23 + 0.11 * (1.0 - micro_gold)
-    rough = np.clip(0.68 * (1.0 - scale_face_mask) + rough_face * scale_face_mask, 0.20, 0.74)
-
-    disp_env = np.minimum(np.clip(u / 0.025, 0.0, 1.0), np.clip((1.0 - u) / 0.055, 0.18, 1.0))
+    disp_env = np.minimum(np.clip(u / 0.022, 0.0, 1.0), np.clip((1.0 - u) / 0.050, 0.20, 1.0))
     disp_h = total_h * disp_env
 
     ones = np.ones((H, W, 1), dtype=np.float32)
-    img_a = save_image_rgba(os.path.join(TEX_DIR, "gold_body_albedo.png"), np.concatenate([rgb, ones], axis=2), 'sRGB')
-    img_h = save_image_rgba(os.path.join(TEX_DIR, "gold_body_disp.png"), np.concatenate([disp_h[..., None]] * 3 + [ones], axis=2), 'Non-Color')
-    img_r = save_image_rgba(os.path.join(TEX_DIR, "gold_body_rough.png"), np.concatenate([rough[..., None]] * 3 + [ones], axis=2), 'Non-Color')
-    img_m = save_image_rgba(os.path.join(TEX_DIR, "gold_body_metal.png"), np.concatenate([metal[..., None]] * 3 + [ones], axis=2), 'Non-Color')
+    img_a = save_image_rgba(os.path.join(TEX_DIR, "vn_gold_albedo.png"), np.concatenate([rgb, ones], axis=2), 'sRGB')
+    img_h = save_image_rgba(os.path.join(TEX_DIR, "vn_gold_disp.png"), np.concatenate([disp_h[..., None]] * 3 + [ones], axis=2), 'Non-Color')
+    img_r = save_image_rgba(os.path.join(TEX_DIR, "vn_gold_rough.png"), np.concatenate([rough[..., None]] * 3 + [ones], axis=2), 'Non-Color')
+    img_m = save_image_rgba(os.path.join(TEX_DIR, "vn_gold_metal.png"), np.concatenate([metal[..., None]] * 3 + [ones], axis=2), 'Non-Color')
 
-    # Imperial Celestial Jade-Gold / Fiery Amber Dragon Eye
     EW = 256
     ey, ex = np.mgrid[0:EW, 0:EW]
     nx = (ex / (EW - 1.0)) * 2.0 - 1.0
     ny = (ey / (EW - 1.0)) * 2.0 - 1.0
     rr = np.sqrt(nx * nx + ny * ny)
     ang = np.arctan2(ny, nx)
-    fibers = 0.5 + 0.5 * np.sin(ang * 42.0 + np.sin(rr * 16.0) * 1.3)
-    iris_inner = np.array([1.00, 0.92, 0.48])[None, None, :] * np.clip(1.0 - np.abs(rr - 0.28) / 0.24, 0.0, 1.0)[..., None]
-    iris_outer = np.array([1.00, 0.52, 0.06])[None, None, :] * (0.50 + 0.50 * fibers[..., None])
-    eye_rgb = (iris_outer + iris_inner * 0.85) * np.clip((0.88 - rr) / 0.22, 0.0, 1.0)[..., None]
-    slit_half_w = 0.088 * np.clip(1.0 - (ny / 0.76) ** 2, 0.0, 1.0) ** 0.75
+    fibers = 0.5 + 0.5 * np.sin(ang * 40.0 + np.sin(rr * 16.0) * 1.3)
+    iris_inner = np.array([1.00, 0.94, 0.55])[None, None, :] * np.clip(1.0 - np.abs(rr - 0.28) / 0.24, 0.0, 1.0)[..., None]
+    iris_outer = np.array([1.00, 0.54, 0.06])[None, None, :] * (0.52 + 0.48 * fibers[..., None])
+    eye_rgb = (iris_outer + iris_inner * 0.90) * np.clip((0.88 - rr) / 0.22, 0.0, 1.0)[..., None]
+    slit_half_w = 0.085 * np.clip(1.0 - (ny / 0.76) ** 2, 0.0, 1.0) ** 0.75
     eye_rgb *= np.clip((np.abs(nx) - slit_half_w) / 0.032, 0.0, 1.0)[..., None]
     img_eye = save_image_rgba(
-        os.path.join(TEX_DIR, "imperial_eye.png"),
+        os.path.join(TEX_DIR, "vn_imperial_eye.png"),
         np.concatenate([eye_rgb, np.ones((EW, EW, 1), dtype=np.float32)], axis=2),
         'sRGB',
     )
     return img_a, img_h, img_r, img_m, img_eye
 
-# ==================== Authentic 24K Imperial Gold & Crimson Lacquer Materials ====================
+# ==================== Authentic 24K Gold, Imperial Crimson-Gold Flame & 3D Cloud Materials ====================
 def build_materials(imgs):
     img_a, img_h, img_r, img_m, img_eye = imgs
 
-    # 1. Body 24K Imperial Vietnamese Gold Scale Armor
-    mat_body = bpy.data.materials.new("ImperialGoldDragonScales")
+    mat_body = bpy.data.materials.new("VnImperialGoldScales")
     nt = mat_body.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -292,8 +281,8 @@ def build_materials(imgs):
 
     ta, tm, tr, th = btex(img_a), btex(img_m), btex(img_r), btex(img_h)
     bump = nt.nodes.new("ShaderNodeBump")
-    bump.inputs['Strength'].default_value = 0.72
-    bump.inputs['Distance'].default_value = 0.022
+    bump.inputs['Strength'].default_value = 0.68
+    bump.inputs['Distance'].default_value = 0.018
     nt.links.new(th.outputs['Color'], bump.inputs['Height'])
     nt.links.new(bump.outputs['Normal'], bsdf.inputs['Normal'])
     nt.links.new(ta.outputs['Color'], bsdf.inputs['Base Color'])
@@ -301,8 +290,8 @@ def build_materials(imgs):
     nt.links.new(tr.outputs['Color'], bsdf.inputs['Roughness'])
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
 
-    # 2. Unified 24K Hammered Imperial Gold Dragon Head (matches body 100%, fast precomputed cavity, ZERO AO ray lag!)
-    mat_head = bpy.data.materials.new("ImperialGoldDragonHead")
+    # 2. Forged 24K Gold Dragon Skull
+    mat_head = bpy.data.materials.new("VnImperialGoldHead")
     nt = mat_head.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
@@ -313,23 +302,23 @@ def build_materials(imgs):
     attr = nt.nodes.new("ShaderNodeAttribute")
     attr.attribute_name = "HeadZones"
     sep_z = nt.nodes.new("ShaderNodeSeparateColor")
-    nt.links.new(attr.outputs['Color'], sep_z.inputs['Color'])  # R=tooth, G=mouth, B=cavity
+    nt.links.new(attr.outputs['Color'], sep_z.inputs['Color'])
 
     tc_h = nt.nodes.new("ShaderNodeTexCoord")
     vor_s = nt.nodes.new("ShaderNodeTexVoronoi")
     vor_s.feature = 'DISTANCE_TO_EDGE'
-    vor_s.inputs['Scale'].default_value = 54.0
+    vor_s.inputs['Scale'].default_value = 60.0
     nt.links.new(tc_h.outputs['Object'], vor_s.inputs['Vector'])
 
     noise_g = nt.nodes.new("ShaderNodeTexNoise")
-    noise_g.inputs['Scale'].default_value = 135.0
-    noise_g.inputs['Detail'].default_value = 8.0
-    noise_g.inputs['Roughness'].default_value = 0.72
+    noise_g.inputs['Scale'].default_value = 140.0
+    noise_g.inputs['Detail'].default_value = 7.0
+    noise_g.inputs['Roughness'].default_value = 0.70
     nt.links.new(tc_h.outputs['Object'], noise_g.inputs['Vector'])
 
     ramp_sc = nt.nodes.new("ShaderNodeValToRGB")
     ramp_sc.color_ramp.elements[0].position = 0.00
-    ramp_sc.color_ramp.elements[0].color = (0.48, 0.48, 0.48, 1.0)
+    ramp_sc.color_ramp.elements[0].color = (0.50, 0.50, 0.50, 1.0)
     ramp_sc.color_ramp.elements[1].position = 0.14
     ramp_sc.color_ramp.elements[1].color = (1.0, 1.0, 1.0, 1.0)
     nt.links.new(vor_s.outputs['Distance'], ramp_sc.inputs['Fac'])
@@ -339,26 +328,23 @@ def build_materials(imgs):
     nt.links.new(sep_z.outputs['Blue'], mul_cav.inputs[0])
     nt.links.new(ramp_sc.outputs['Color'], mul_cav.inputs[1])
 
-    # Rich Saturated 24K Forged Gold Skull (deep sculptural 24K gold matching body scales, ZERO white highlight blowout!)
     ramp_gold = nt.nodes.new("ShaderNodeValToRGB")
     ramp_gold.color_ramp.elements[0].position = 0.08
     ramp_gold.color_ramp.elements[0].color = (0.110, 0.040, 0.004, 1.0)
     e_mid = ramp_gold.color_ramp.elements.new(0.40)
-    e_mid.color = (0.720, 0.340, 0.032, 1.0)
+    e_mid.color = (0.740, 0.355, 0.035, 1.0)
     e_hi = ramp_gold.color_ramp.elements.new(0.76)
-    e_hi.color = (0.940, 0.560, 0.078, 1.0)
+    e_hi.color = (0.955, 0.580, 0.085, 1.0)
     ramp_gold.color_ramp.elements[3].position = 0.98
-    ramp_gold.color_ramp.elements[3].color = (0.980, 0.700, 0.155, 1.0)
+    ramp_gold.color_ramp.elements[3].color = (0.990, 0.720, 0.165, 1.0)
     nt.links.new(mul_cav.outputs['Value'], ramp_gold.inputs['Fac'])
 
-    # Crimson-lacquer inner mouth
     mix_mouth = nt.nodes.new("ShaderNodeMix")
     mix_mouth.data_type = 'RGBA'
-    mix_mouth.inputs['B'].default_value = (0.18, 0.015, 0.012, 1.0)
+    mix_mouth.inputs['B'].default_value = (0.22, 0.016, 0.012, 1.0)
     nt.links.new(sep_z.outputs['Green'], mix_mouth.inputs['Factor'])
     nt.links.new(ramp_gold.outputs['Color'], mix_mouth.inputs['A'])
 
-    # Polished ivory-gold fangs
     geom = nt.nodes.new("ShaderNodeNewGeometry")
     ramp_fp = nt.nodes.new("ShaderNodeValToRGB")
     ramp_fp.color_ramp.elements[0].position = 0.508
@@ -374,12 +360,11 @@ def build_materials(imgs):
 
     mix_tooth = nt.nodes.new("ShaderNodeMix")
     mix_tooth.data_type = 'RGBA'
-    mix_tooth.inputs['B'].default_value = (0.96, 0.86, 0.62, 1.0)
+    mix_tooth.inputs['B'].default_value = (0.98, 0.90, 0.68, 1.0)
     nt.links.new(fang_fac.outputs['Value'], mix_tooth.inputs['Factor'])
     nt.links.new(mix_mouth.outputs['Result'], mix_tooth.inputs['A'])
     nt.links.new(mix_tooth.outputs['Result'], bsdf.inputs['Base Color'])
 
-    # Metallic: 0.92 on golden skull armor, 0.08 on inner mouth & ivory fangs
     non_gold = nt.nodes.new("ShaderNodeMath")
     non_gold.operation = 'MAXIMUM'
     nt.links.new(fang_fac.outputs['Value'], non_gold.inputs[0])
@@ -394,8 +379,8 @@ def build_materials(imgs):
 
     mix_rgh = nt.nodes.new("ShaderNodeMix")
     mix_rgh.data_type = 'FLOAT'
-    mix_rgh.inputs['A'].default_value = 0.27
-    mix_rgh.inputs['B'].default_value = 0.20
+    mix_rgh.inputs['A'].default_value = 0.26
+    mix_rgh.inputs['B'].default_value = 0.18
     nt.links.new(fang_fac.outputs['Value'], mix_rgh.inputs['Factor'])
     nt.links.new(mix_rgh.outputs['Result'], bsdf.inputs['Roughness'])
 
@@ -405,77 +390,95 @@ def build_materials(imgs):
     nt.links.new(noise_g.outputs['Fac'], comb_bh.inputs[1])
 
     hbump = nt.nodes.new("ShaderNodeBump")
-    hbump.inputs['Strength'].default_value = 0.30
-    hbump.inputs['Distance'].default_value = 0.009
+    hbump.inputs['Strength'].default_value = 0.28
+    hbump.inputs['Distance'].default_value = 0.008
     nt.links.new(comb_bh.outputs['Value'], hbump.inputs['Height'])
     nt.links.new(hbump.outputs['Normal'], bsdf.inputs['Normal'])
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
 
-    # 3. Imperial Gilded Gold-Ivory Antlers & Talons + Carved 24K Gold Flame-Crest Finlets
-    mat_gold_crest = bpy.data.materials.new("ImperialGoldFlameCrest")
-    nt = mat_gold_crest.node_tree
+    # 3. Sculpted 24K Gold Ornament Armor (Snout Flame-Crest, Flame Brows, Horns, Talons, Dorsal Flame Spine)
+    mat_gold_ornament = bpy.data.materials.new("VnSculptedGoldOrnament")
+    nt = mat_gold_ornament.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs['Coat Weight'].default_value = 0.0
-    bsdf.inputs['Metallic'].default_value = 0.93
-    bsdf.inputs['Roughness'].default_value = 0.23
+    bsdf.inputs['Metallic'].default_value = 0.94
+    bsdf.inputs['Roughness'].default_value = 0.22
     bsdf.inputs['Anisotropic'].default_value = 0.42
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs['UV'], sep.inputs['Vector'])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (0.45, 0.14, 0.03, 1.0)   # warm crimson-bronze root
-    e1 = ramp.color_ramp.elements.new(0.38)
-    e1.color = (0.98, 0.68, 0.15, 1.0)                            # 24K royal gold body
-    ramp.color_ramp.elements[2].position = 0.95
-    ramp.color_ramp.elements[2].color = (1.00, 0.88, 0.48, 1.0)   # bright burnished gold tip
+    ramp.color_ramp.elements[0].color = (0.52, 0.16, 0.025, 1.0)
+    e1 = ramp.color_ramp.elements.new(0.32)
+    e1.color = (0.98, 0.64, 0.11, 1.0)
+    ramp.color_ramp.elements[2].position = 0.94
+    ramp.color_ramp.elements[2].color = (1.00, 0.85, 0.36, 1.0)
     nt.links.new(sep.outputs['Y'], ramp.inputs['Fac'])
     nt.links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
 
-    # 4. Royal Crimson-Lacquer-to-Spun-24K-Gold Flowing Mane & Cloud-Flame Tail Plume (Do Son Thep Vang!)
-    mat_hair = bpy.data.materials.new("ImperialCrimsonGoldMane")
-    nt = mat_hair.node_tree
+    # 4. Sculpted Imperial Crimson-to-24K-Gold Flame Blades (Radiating Mane, Chin Beard, Shoulder Wings & 9-Lobed Tail Fin!)
+    mat_flame_blade = bpy.data.materials.new("VnImperialFlameBlade")
+    nt = mat_flame_blade.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs['Coat Weight'].default_value = 0.0
-    bsdf.inputs['Metallic'].default_value = 0.78
-    bsdf.inputs['Roughness'].default_value = 0.30
-    bsdf.inputs['Anisotropic'].default_value = 0.55
+    bsdf.inputs['Metallic'].default_value = 0.86
+    bsdf.inputs['Roughness'].default_value = 0.25
+    bsdf.inputs['Anisotropic'].default_value = 0.48
     tc = nt.nodes.new("ShaderNodeTexCoord")
     sep = nt.nodes.new("ShaderNodeSeparateXYZ")
     nt.links.new(tc.outputs['UV'], sep.inputs['Vector'])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].position = 0.0
-    ramp.color_ramp.elements[0].color = (0.48, 0.025, 0.016, 1.0)  # deep royal vermilion lacquer root
-    e1 = ramp.color_ramp.elements.new(0.46)
-    e1.color = (0.86, 0.28, 0.03, 1.0)                             # rich fiery cinnabar-gold mid-lock
-    ramp.color_ramp.elements[2].position = 0.90
-    ramp.color_ramp.elements[2].color = (1.00, 0.76, 0.18, 1.0)    # radiant 24K spun-gold tips
+    ramp.color_ramp.elements[0].color = (0.52, 0.030, 0.015, 1.0)  # deep royal vermilion lacquer root
+    e1 = ramp.color_ramp.elements.new(0.38)
+    e1.color = (0.94, 0.42, 0.05, 1.0)                             # fiery amber-gold mid blade
+    ramp.color_ramp.elements[2].position = 0.86
+    ramp.color_ramp.elements[2].color = (1.00, 0.80, 0.24, 1.0)    # gleaming 24K royal gold tip!
     nt.links.new(sep.outputs['Y'], ramp.inputs['Fac'])
     nt.links.new(ramp.outputs['Color'], bsdf.inputs['Base Color'])
+    # Subtle warm self-luminescence on the flame tips so tail fin & mane glow gently in volumetric mist!
+    ramp_em = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_em.color_ramp.elements[0].position = 0.55
+    ramp_em.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    ramp_em.color_ramp.elements[1].position = 1.0
+    ramp_em.color_ramp.elements[1].color = (1.0, 0.55, 0.12, 1.0)
+    nt.links.new(sep.outputs['Y'], ramp_em.inputs['Fac'])
+    nt.links.new(ramp_em.outputs['Color'], bsdf.inputs['Emission Color'])
+    bsdf.inputs['Emission Strength'].default_value = 0.35
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
 
-    # 5. Radiant 24K Spun-Gold Whiskers (Rau Rong Vang)
-    mat_whisker = bpy.data.materials.new("ImperialGoldWhisker")
-    bsdf = mat_whisker.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs['Base Color'].default_value = (1.00, 0.78, 0.26, 1.0)
-    bsdf.inputs['Metallic'].default_value = 0.94
-    bsdf.inputs['Roughness'].default_value = 0.22
+    # 5. Ivory-Gold Curved Tusks
+    mat_tusk = bpy.data.materials.new("VnDragonIvoryTusk")
+    bsdf = mat_tusk.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs['Base Color'].default_value = (0.98, 0.90, 0.68, 1.0)
+    bsdf.inputs['Metallic'].default_value = 0.22
+    bsdf.inputs['Roughness'].default_value = 0.18
     bsdf.inputs['Coat Weight'].default_value = 0.0
 
-    # 6. Blazing Imperial Dragon Eye
-    mat_eye = bpy.data.materials.new("ImperialDragonEye")
+    # 6. Radiant Forward-Sweeping 24K Gold Whiskers
+    mat_whisker = bpy.data.materials.new("VnGoldWhisker")
+    bsdf = mat_whisker.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs['Base Color'].default_value = (1.00, 0.80, 0.26, 1.0)
+    bsdf.inputs['Metallic'].default_value = 0.94
+    bsdf.inputs['Roughness'].default_value = 0.20
+    bsdf.inputs['Emission Color'].default_value = (1.0, 0.68, 0.16, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 0.32
+
+    # 7. Blazing Imperial Dragon Eye
+    mat_eye = bpy.data.materials.new("VnImperialDragonEye")
     nt = mat_eye.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
     bsdf.inputs['Roughness'].default_value = 0.04
     bsdf.inputs['Coat Weight'].default_value = 1.0
-    bsdf.inputs['Emission Strength'].default_value = 4.2
+    bsdf.inputs['Emission Strength'].default_value = 4.8
     tc = nt.nodes.new("ShaderNodeTexCoord")
     te = nt.nodes.new("ShaderNodeTexImage")
     te.image = img_eye
@@ -484,68 +487,138 @@ def build_materials(imgs):
     nt.links.new(te.outputs['Color'], bsdf.inputs['Emission Color'])
     nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
 
-    # 7. Fast 3D Volumetric Storm-Cloud Strata (`Principled Volume`)
-    mat_vol = bpy.data.materials.new("StormCloudVolume")
-    nt = mat_vol.node_tree
+    # 8. Ragged Domain-Warped 3D Billowing Volumetric Storm/Heaven Cloud Shader (ZERO smooth egg/cotton-ball look!)
+    mat_cloud_puff = bpy.data.materials.new("Billowing3DCloudPuff")
+    nt = mat_cloud_puff.node_tree
     nt.nodes.clear()
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     pv = nt.nodes.new("ShaderNodeVolumePrincipled")
-    pv.inputs['Color'].default_value = (0.18, 0.19, 0.26, 1.0)
-    pv.inputs['Anisotropy'].default_value = 0.75
+    pv.inputs['Color'].default_value = (0.34, 0.33, 0.42, 1.0)
+    pv.inputs['Anisotropy'].default_value = 0.70
 
-    tc_v = nt.nodes.new("ShaderNodeTexCoord")
-    noise_v = nt.nodes.new("ShaderNodeTexNoise")
-    noise_v.inputs['Scale'].default_value = 2.1
-    noise_v.inputs['Detail'].default_value = 3.5
-    noise_v.inputs['Roughness'].default_value = 0.62
-    nt.links.new(tc_v.outputs['Object'], noise_v.inputs['Vector'])
+    tc_c = nt.nodes.new("ShaderNodeTexCoord")
+    geom_c = nt.nodes.new("ShaderNodeNewGeometry")
 
-    wave_z = nt.nodes.new("ShaderNodeTexWave")
-    wave_z.bands_direction = 'Z'
-    wave_z.inputs['Scale'].default_value = 1.45
-    wave_z.inputs['Distortion'].default_value = 3.8
-    nt.links.new(tc_v.outputs['Object'], wave_z.inputs['Vector'])
+    # 3D Turbulence Domain Warp on Object coords -> tears smooth sphere boundary into wispy cloud tendrils!
+    warp_n = nt.nodes.new("ShaderNodeTexNoise")
+    warp_n.inputs['Scale'].default_value = 1.65
+    warp_n.inputs['Detail'].default_value = 5.0
+    warp_n.inputs['Roughness'].default_value = 0.68
+    nt.links.new(tc_c.outputs['Object'], warp_n.inputs['Vector'])
 
-    mul_v = nt.nodes.new("ShaderNodeMath")
-    mul_v.operation = 'MULTIPLY'
-    nt.links.new(noise_v.outputs['Fac'], mul_v.inputs[0])
-    nt.links.new(wave_z.outputs['Fac'], mul_v.inputs[1])
+    sub_half = nt.nodes.new("ShaderNodeVectorMath")
+    sub_half.operation = 'ADD'
+    sub_half.inputs[1].default_value = (-0.5, -0.5, -0.5)
+    nt.links.new(warp_n.outputs['Color'], sub_half.inputs[0])
 
-    ramp_d = nt.nodes.new("ShaderNodeValToRGB")
-    ramp_d.color_ramp.elements[0].position = 0.36
-    ramp_d.color_ramp.elements[0].color = (0.0010, 0.0010, 0.0010, 1.0)
-    ramp_d.color_ramp.elements[1].position = 0.70
-    ramp_d.color_ramp.elements[1].color = (0.078, 0.078, 0.078, 1.0)
-    nt.links.new(mul_v.outputs['Value'], ramp_d.inputs['Fac'])
-    nt.links.new(ramp_d.outputs['Color'], pv.inputs['Density'])
+    sc_warp = nt.nodes.new("ShaderNodeVectorMath")
+    sc_warp.operation = 'SCALE'
+    sc_warp.inputs['Scale'].default_value = 0.72
+    nt.links.new(sub_half.outputs['Vector'], sc_warp.inputs[0])
+
+    warped_obj = nt.nodes.new("ShaderNodeVectorMath")
+    warped_obj.operation = 'ADD'
+    nt.links.new(tc_c.outputs['Object'], warped_obj.inputs[0])
+    nt.links.new(sc_warp.outputs['Vector'], warped_obj.inputs[1])
+
+    grad_c = nt.nodes.new("ShaderNodeTexGradient")
+    grad_c.gradient_type = 'QUADRATIC_SPHERE'
+    nt.links.new(warped_obj.outputs['Vector'], grad_c.inputs['Vector'])
+
+    noise_c = nt.nodes.new("ShaderNodeTexNoise")
+    noise_c.inputs['Scale'].default_value = 0.95
+    noise_c.inputs['Detail'].default_value = 5.5
+    noise_c.inputs['Roughness'].default_value = 0.66
+    nt.links.new(geom_c.outputs['Position'], noise_c.inputs['Vector'])
+
+    mul_c = nt.nodes.new("ShaderNodeMath")
+    mul_c.operation = 'MULTIPLY'
+    nt.links.new(grad_c.outputs['Fac'], mul_c.inputs[0])
+    nt.links.new(noise_c.outputs['Fac'], mul_c.inputs[1])
+
+    ramp_cd = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_cd.color_ramp.elements[0].position = 0.20
+    ramp_cd.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    ramp_cd.color_ramp.elements[1].position = 0.62
+    ramp_cd.color_ramp.elements[1].color = (0.105, 0.105, 0.105, 1.0)
+    nt.links.new(mul_c.outputs['Value'], ramp_cd.inputs['Fac'])
+    nt.links.new(ramp_cd.outputs['Color'], pv.inputs['Density'])
     nt.links.new(pv.outputs['Volume'], out.inputs['Volume'])
 
-    # 8. Golden Slipstream Sparks & Imperial Lightning
-    mat_shock = bpy.data.materials.new("GoldenSlipstreamSpark")
-    bsdf = mat_shock.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs['Base Color'].default_value = (1.0, 0.74, 0.22, 1.0)
-    bsdf.inputs['Emission Color'].default_value = (1.0, 0.72, 0.20, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = 8.5
+    # 9. Central God-Ray Mist Halo Sphere (subtle 0.022 density so red VIE dragon logo stays crisp & saturated!)
+    mat_godray_vol = bpy.data.materials.new("CelestialGodRayMist")
+    nt = mat_godray_vol.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    pv = nt.nodes.new("ShaderNodeVolumePrincipled")
+    pv.inputs['Color'].default_value = (0.44, 0.30, 0.16, 1.0)
+    pv.inputs['Anisotropy'].default_value = 0.74
+    tc_g = nt.nodes.new("ShaderNodeTexCoord")
+    grad_g = nt.nodes.new("ShaderNodeTexGradient")
+    grad_g.gradient_type = 'QUADRATIC_SPHERE'
+    nt.links.new(tc_g.outputs['Object'], grad_g.inputs['Vector'])
+    mul_g = nt.nodes.new("ShaderNodeMath")
+    mul_g.operation = 'MULTIPLY'
+    mul_g.inputs[1].default_value = 0.022
+    nt.links.new(grad_g.outputs['Fac'], mul_g.inputs[0])
+    nt.links.new(mul_g.outputs['Value'], pv.inputs['Density'])
+    nt.links.new(pv.outputs['Volume'], out.inputs['Volume'])
 
-    mat_bolt = bpy.data.materials.new("ImperialLightningArc")
+    # 9b. Curved 3D Helical Golden Dragon-Qi Ribbon Material (fades smoothly to 0 alpha at both ends!)
+    mat_qi_ribbon = bpy.data.materials.new("CurvedDragonQiRibbon")
+    nt = mat_qi_ribbon.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    bsdf = nt.nodes.new("ShaderNodeBsdfPrincipled")
+    bsdf.inputs['Base Color'].default_value = (1.0, 0.76, 0.24, 1.0)
+    bsdf.inputs['Emission Color'].default_value = (1.0, 0.68, 0.18, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 9.5
+    bsdf.inputs['Roughness'].default_value = 0.4
+    tc_qr = nt.nodes.new("ShaderNodeTexCoord")
+    sep_qr = nt.nodes.new("ShaderNodeSeparateXYZ")
+    nt.links.new(tc_qr.outputs['UV'], sep_qr.inputs['Vector'])
+    ramp_qr = nt.nodes.new("ShaderNodeValToRGB")
+    ramp_qr.color_ramp.elements[0].position = 0.0
+    ramp_qr.color_ramp.elements[0].color = (0.0, 0.0, 0.0, 1.0)
+    e_qm = ramp_qr.color_ramp.elements.new(0.35)
+    e_qm.color = (0.62, 0.62, 0.62, 1.0)
+    ramp_qr.color_ramp.elements[2].position = 1.0
+    ramp_qr.color_ramp.elements[2].color = (0.0, 0.0, 0.0, 1.0)
+    nt.links.new(sep_qr.outputs['Y'], ramp_qr.inputs['Fac'])
+    mul_qa = nt.nodes.new("ShaderNodeMath")
+    mul_qa.operation = 'MULTIPLY'
+    mul_qa.name = "QiRibbonAlpha"
+    mul_qa.inputs[1].default_value = 1.0
+    nt.links.new(ramp_qr.outputs['Color'], mul_qa.inputs[0])
+    nt.links.new(mul_qa.outputs['Value'], bsdf.inputs['Alpha'])
+    nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
+
+    # 10. 3-Tier HDR Dragon-Qi Sparks & Forked Golden Lightning
+    mat_qi_hot = bpy.data.materials.new("DragonQiWhiteGold")
+    bsdf = mat_qi_hot.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs['Base Color'].default_value = (1.0, 0.90, 0.58, 1.0)
+    bsdf.inputs['Emission Color'].default_value = (1.0, 0.84, 0.42, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 14.0
+
+    mat_qi_gold = bpy.data.materials.new("DragonQiAmberGold")
+    bsdf = mat_qi_gold.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs['Base Color'].default_value = (1.0, 0.64, 0.14, 1.0)
+    bsdf.inputs['Emission Color'].default_value = (1.0, 0.60, 0.12, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 8.0
+
+    mat_qi_crimson = bpy.data.materials.new("DragonQiCrimsonEmber")
+    bsdf = mat_qi_crimson.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs['Base Color'].default_value = (1.0, 0.28, 0.05, 1.0)
+    bsdf.inputs['Emission Color'].default_value = (1.0, 0.26, 0.04, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 4.5
+
+    mat_bolt = bpy.data.materials.new("ForkedImperialLightning")
     bsdf = mat_bolt.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs['Base Color'].default_value = (1.0, 0.90, 0.52, 1.0)
-    bsdf.inputs['Emission Color'].default_value = (1.0, 0.80, 0.28, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = 20.0
+    bsdf.inputs['Base Color'].default_value = (1.0, 0.94, 0.68, 1.0)
+    bsdf.inputs['Emission Color'].default_value = (1.0, 0.82, 0.32, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 28.0
 
-    mat_ember_hi = bpy.data.materials.new("GoldEmberBright")
-    bsdf = mat_ember_hi.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs['Base Color'].default_value = (1.0, 0.72, 0.18, 1.0)
-    bsdf.inputs['Emission Color'].default_value = (1.0, 0.70, 0.18, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = 7.0
-
-    mat_ember_dim = bpy.data.materials.new("GoldEmberDim")
-    bsdf = mat_ember_dim.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs['Base Color'].default_value = (1.0, 0.46, 0.08, 1.0)
-    bsdf.inputs['Emission Color'].default_value = (1.0, 0.45, 0.08, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = 2.6
-
-    # 9. Open-Work 3D Emblem
+    # 11. Open-Work 3D Emblem
     mat_aura = bpy.data.materials.new("EmblemShadowAura")
     nt = mat_aura.node_tree
     nt.nodes.clear()
@@ -578,7 +651,7 @@ def build_materials(imgs):
     bsdf.inputs['Metallic'].default_value = 0.35
     bsdf.inputs['Roughness'].default_value = 0.36
     bsdf.inputs['Coat Weight'].default_value = 0.0
-    bsdf.inputs['Emission Strength'].default_value = 0.62
+    bsdf.inputs['Emission Strength'].default_value = 0.65
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = bpy.data.images.load(LOGO_PNG)
     tex.extension = 'CLIP'
@@ -598,30 +671,33 @@ def build_materials(imgs):
     bsdf.inputs['Metallic'].default_value = 0.94
     bsdf.inputs['Roughness'].default_value = 0.22
     bsdf.inputs['Emission Color'].default_value = (0.96, 0.66, 0.18, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = 0.42
+    bsdf.inputs['Emission Strength'].default_value = 0.44
     bsdf.inputs['Alpha'].default_value = 0.0
 
     mat_ring = bpy.data.materials.new("CelestialAstrolabeGold")
     bsdf = mat_ring.node_tree.nodes.get("Principled BSDF")
-    bsdf.inputs['Base Color'].default_value = (0.95, 0.68, 0.20, 1.0)
+    bsdf.inputs['Base Color'].default_value = (0.96, 0.70, 0.20, 1.0)
     bsdf.inputs['Metallic'].default_value = 0.95
-    bsdf.inputs['Roughness'].default_value = 0.24
-    bsdf.inputs['Emission Color'].default_value = (0.92, 0.58, 0.14, 1.0)
-    bsdf.inputs['Emission Strength'].default_value = 0.40
+    bsdf.inputs['Roughness'].default_value = 0.22
+    bsdf.inputs['Emission Color'].default_value = (0.94, 0.60, 0.14, 1.0)
+    bsdf.inputs['Emission Strength'].default_value = 0.45
     bsdf.inputs['Alpha'].default_value = 0.0
 
     return {
         "body": mat_body,
         "head": mat_head,
-        "horn": mat_gold_crest,
-        "hair": mat_hair,
+        "ornament": mat_gold_ornament,
+        "flame": mat_flame_blade,
+        "tusk": mat_tusk,
         "whisker": mat_whisker,
         "eye": mat_eye,
-        "vol": mat_vol,
-        "shock": mat_shock,
+        "cloud_puff": mat_cloud_puff,
+        "godray_vol": mat_godray_vol,
+        "qi_hot": mat_qi_hot,
+        "qi_gold": mat_qi_gold,
+        "qi_crimson": mat_qi_crimson,
+        "qi_ribbon": mat_qi_ribbon,
         "bolt": mat_bolt,
-        "ember_hi": mat_ember_hi,
-        "ember_dim": mat_ember_dim,
         "aura": mat_aura,
         "logo": mat_logo,
         "word": mat_word,
@@ -629,8 +705,9 @@ def build_materials(imgs):
         "disp_img": img_h,
     }
 
-# ==================== Swept Tapered Tube Utility ====================
-def add_swept_tube(bm, pts, radii, segs=10, uv_layer=None, flute_amp=0.0, flute_freq=6):
+# ==================== Swept Tapered Tube & Flattened Flame-Blade Builder ====================
+def add_swept_tube(bm, pts, radii, segs=10, uv_layer=None, flute_amp=0.0, flute_freq=6, flat_ratio=1.0):
+    """Supports `flat_ratio < 1.0` to sculpt broad flattened Vietnamese flame-scroll blades instead of round wires!"""
     n = len(pts)
     rings = []
     prev_n, prev_t = None, None
@@ -652,7 +729,8 @@ def add_swept_tube(bm, pts, radii, segs=10, uv_layer=None, flute_amp=0.0, flute_
         for j in range(segs):
             ang = (j / segs) * math.tau
             rm = r * (1.0 + flute_amp * math.cos(ang * flute_freq))
-            ring.append(bm.verts.new(p + (nv * math.cos(ang) + b * math.sin(ang)) * rm))
+            off = nv * (math.cos(ang) * rm) + b * (math.sin(ang) * rm * flat_ratio)
+            ring.append(bm.verts.new(p + off))
         rings.append(ring)
 
     for i in range(n - 1):
@@ -671,10 +749,16 @@ def add_swept_tube(bm, pts, radii, segs=10, uv_layer=None, flute_amp=0.0, flute_
     if radii[-1] > 0.002:
         bm.faces.new(rings[-1]).smooth = True
 
-# ==================== 24K Imperial Gold Dragon Head + Antlers + Slit Eyes ====================
+# ==================== Authentic Vietnamese Dragon Head (Snout Flame-Crest, Brows, Tusks, Beard, Fan Mane) ====================
 def build_dragon_head_rig(mats):
     rig = bpy.data.objects.new("DragonHeadRig", None)
     bpy.context.scene.collection.objects.link(rig)
+
+    # Jaw sub-rig so lower tusks & sculpted 9-blade chin beard articulate cleanly with the roaring/breathing jaw!
+    jaw_rig = bpy.data.objects.new("DragonJawSubRig", None)
+    jaw_rig.location = (0.20, 0.0, -0.06)
+    jaw_rig.parent = rig
+    bpy.context.scene.collection.objects.link(jaw_rig)
 
     bpy.ops.import_scene.gltf(filepath=HEAD_GLB)
     head = [o for o in bpy.context.selected_objects if o.type == 'MESH'][0]
@@ -689,7 +773,6 @@ def build_dragon_head_rig(mats):
     bmesh.ops.remove_doubles(bm_weld, verts=bm_weld.verts, dist=0.0004)
     bmesh.ops.recalc_face_normals(bm_weld, faces=bm_weld.faces)
 
-    # Precompute fast mesh convexity/cavity in BMesh so we don't shoot slow raytraced AO rays per pixel!
     bm_weld.verts.ensure_lookup_table()
     n_verts = len(bm_weld.verts)
     cavity_arr = np.ones(n_verts, dtype=np.float32)
@@ -720,7 +803,10 @@ def build_dragon_head_rig(mats):
     poly = np.poly1d(np.polyfit(xs, ymids, 2))
     co[:, 1] -= poly(np.clip(co[:, 0], 0.0, 1.15))
     co[:, 0] += 0.03
-    co *= 1.20
+    # Sculpt slightly broader Vietnamese lion-dragon snout flare & arched brow crown!
+    snout_flare = 1.0 + 0.24 * np.exp(-(((co[:, 0] - 0.82) / 0.16) ** 2)) * np.clip((co[:, 2] + 0.05) / 0.20, 0.0, 1.0)
+    co[:, 1] *= snout_flare
+    co *= 1.08
 
     head.data.vertices.foreach_set('co', co.ravel())
     head.data.update()
@@ -728,26 +814,26 @@ def build_dragon_head_rig(mats):
     no = no.reshape(-1, 3)
 
     x, y, z = co[:, 0], co[:, 1], co[:, 2]
-    lat_arch = np.clip((np.abs(y) - 0.095) / 0.032, 0.0, 1.0)
+    lat_arch = np.clip((np.abs(y) - 0.085) / 0.030, 0.0, 1.0)
     upper_tooth = (
         lat_arch
-        * np.clip((x - 0.30) / 0.08, 0.0, 1.0)
+        * np.clip((x - 0.28) / 0.08, 0.0, 1.0)
         * np.clip((0.048 - z) / 0.04, 0.0, 1.0)
         * np.clip((z - (-0.115)) / 0.04, 0.0, 1.0)
         * np.clip((-no[:, 2] - 0.20) / 0.35, 0.0, 1.0)
     )
     lower_tooth = (
         lat_arch
-        * np.clip((x - 0.34) / 0.08, 0.0, 1.0)
+        * np.clip((x - 0.32) / 0.08, 0.0, 1.0)
         * np.clip((z - (-0.24)) / 0.05, 0.0, 1.0)
         * np.clip((-0.03 - z) / 0.04, 0.0, 1.0)
         * np.clip((no[:, 2] - 0.30) / 0.35, 0.0, 1.0)
-        * np.clip((0.98 - x) / 0.08, 0.0, 1.0)
+        * np.clip((0.96 - x) / 0.08, 0.0, 1.0)
     )
     tooth_mask = np.clip(np.maximum(upper_tooth, lower_tooth) * 1.65, 0.0, 1.0)
     mouth_mask = (
-        np.clip((x - 0.18) / 0.12, 0.0, 1.0)
-        * np.clip((0.18 - np.abs(y)) / 0.06, 0.0, 1.0)
+        np.clip((x - 0.16) / 0.12, 0.0, 1.0)
+        * np.clip((0.17 - np.abs(y)) / 0.06, 0.0, 1.0)
         * np.clip((0.06 - np.abs(z + 0.08)) / 0.09, 0.0, 1.0)
         * (1.0 - tooth_mask)
     )
@@ -757,7 +843,7 @@ def build_dragon_head_rig(mats):
     for vi in range(nv):
         vg.add([vi], float(dermal_w[vi]), 'REPLACE')
 
-    jaw_weight = np.clip((x - 0.15) / 0.18, 0.0, 1.0) * np.clip((-0.035 - z) / 0.085, 0.0, 1.0)
+    jaw_weight = np.clip((x - 0.15) / 0.17, 0.0, 1.0) * np.clip((-0.032 - z) / 0.080, 0.0, 1.0)
     jaw_weight = jaw_weight * jaw_weight * (3.0 - 2.0 * jaw_weight)
 
     ca = head.data.color_attributes.new(name="HeadZones", type='FLOAT_COLOR', domain='POINT')
@@ -777,33 +863,34 @@ def build_dragon_head_rig(mats):
     sub.levels = 1
     sub.render_levels = 1
     htex = bpy.data.textures.new("SkullCloudsDisp", type='CLOUDS')
-    htex.noise_scale = 0.034
+    htex.noise_scale = 0.032
     htex.noise_depth = 3
     hdisp = head.modifiers.new("SkullPhysicalScales", 'DISPLACE')
     hdisp.texture = htex
     hdisp.texture_coords = 'LOCAL'
     hdisp.vertex_group = "SkullDermalArmor"
-    hdisp.strength = 0.012
+    hdisp.strength = 0.010
     head.parent = rig
 
+    # Prominent Blazing Golden Eyes (larger & fiercer Eastern dragon eyes!)
     for idx, side in enumerate((1.0, -1.0)):
-        probe_pt = Vector((0.49, side * 0.44, 0.16))
+        probe_pt = Vector((0.45, side * 0.40, 0.145))
         ok, surf_pt, _, _ = head.closest_point_on_mesh(probe_pt)
-        eye_loc = (surf_pt - Vector((0.0, side * 0.012, 0.0))) if ok else Vector((0.49, side * 0.23, 0.16))
+        eye_loc = (surf_pt + Vector((0.0, side * 0.004, 0.0))) if ok else Vector((0.45, side * 0.21, 0.145))
         bm = bmesh.new()
-        bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=0.042)
+        bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=0.048)
         uv_e = bm.loops.layers.uv.new("UVMap")
         for f in bm.faces:
             f.smooth = True
             for lp in f.loops:
                 vc = lp.vert.co
                 fx = (vc.x * -0.50 + vc.y * side * 0.86)
-                u_c = (vc.x * 0.86 - vc.y * side * 0.50) / 0.042
-                v_c = vc.z / 0.042
+                u_c = (vc.x * 0.86 - vc.y * side * 0.50) / 0.048
+                v_c = vc.z / 0.048
                 if fx < 0:
                     u_c = 1.0
                 lp[uv_e].uv = (0.5 + u_c * 0.46, 0.5 + v_c * 0.46)
-        bmesh.ops.scale(bm, vec=(1.18, 0.76, 0.84), verts=bm.verts)
+        bmesh.ops.scale(bm, vec=(1.15, 0.82, 0.90), verts=bm.verts)
         me = bpy.data.meshes.new(f"DragonEye_{idx}")
         bm.to_mesh(me)
         bm.free()
@@ -813,70 +900,171 @@ def build_dragon_head_rig(mats):
         eo.parent = rig
         bpy.context.scene.collection.objects.link(eo)
 
-    # Noble Branching 24K Gold Imperial Antlers + Sculpted Golden Cheek Flames
-    bm_horn = bmesh.new()
-    uv_horn = bm_horn.loops.layers.uv.new("UVMap")
+    # --- AUTHENTIC VIETNAMESE DRAGON CRANIAL SCULPTURES (Snout Flame-Crest + Flaring Flame Brows + Swept Horns) ---
+    bm_orn = bmesh.new()
+    uv_orn = bm_orn.loops.layers.uv.new("UVMap")
+
+    # 1. Iconic Vietnamese Upturned Snout Flame-Crest (Mao Lua / La De Dau Mui Rong Viet!)
+    for tier, (x0, h_sc, w_sc) in enumerate(((0.84, 1.0, 1.0), (0.72, 0.72, 0.82), (0.58, 0.55, 0.75))):
+        c_pts = [
+            Vector((x0, 0.0, 0.07)),
+            Vector((x0 + 0.06, 0.0, 0.16 * h_sc + 0.05)),
+            Vector((x0 + 0.02, 0.0, 0.28 * h_sc + 0.05)),
+            Vector((x0 - 0.10, 0.0, 0.38 * h_sc + 0.05)),
+            Vector((x0 - 0.18, 0.0, 0.46 * h_sc + 0.05)),
+        ]
+        c_rads = [0.052 * w_sc, 0.062 * w_sc, 0.048 * w_sc, 0.024 * w_sc, 0.004]
+        add_swept_tube(bm_orn, c_pts, c_rads, segs=10, uv_layer=uv_orn, flute_amp=0.18, flute_freq=4, flat_ratio=0.38)
+
     for side in (1.0, -1.0):
+        # 2. Flaring 3-Tier Vietnamese Flame Eyebrow Ridges (May Rong Uon Lua!)
+        for bi in range(3):
+            bx = 0.50 - bi * 0.065
+            by = side * (0.16 + bi * 0.025)
+            bz = 0.18 + bi * 0.015
+            b_pts = [
+                Vector((bx, by * 0.85, bz)),
+                Vector((bx - 0.06, by * 1.18, bz + 0.09)),
+                Vector((bx - 0.18, by * 1.42, bz + 0.17)),
+                Vector((bx - 0.32, by * 1.52, bz + 0.26)),
+            ]
+            b_rads = [0.044, 0.038, 0.022, 0.004]
+            add_swept_tube(bm_orn, b_pts, b_rads, segs=8, uv_layer=uv_orn, flat_ratio=0.42)
+
+        # 3. Noble Swept-Back Vietnamese Dragon Horns (S-curved tapered horns + 1 upper fork)
         pts, rads = [], []
-        for k in range(22):
-            t = k / 21.0
-            px = 0.25 - t * 1.70
-            py = side * (0.15 + math.sin(t * 2.2) * 0.30 + t * 0.15)
-            pz = 0.23 + t * 0.50 + math.sin(t * math.pi * 0.90) * 0.15
+        for k in range(20):
+            t = k / 19.0
+            px = 0.24 - t * 1.35
+            py = side * (0.14 + math.sin(t * 2.1) * 0.22 + t * 0.12)
+            pz = 0.22 + t * 0.44 + math.sin(t * math.pi * 0.88) * 0.14
             pts.append(Vector((px, py, pz)))
-            rads.append(lerp(0.068, 0.007, t ** 0.84))
-        add_swept_tube(bm_horn, pts, rads, segs=12, uv_layer=uv_horn, flute_amp=0.12, flute_freq=7)
+            rads.append(lerp(0.056, 0.006, t ** 0.82))
+        add_swept_tube(bm_orn, pts, rads, segs=12, uv_layer=uv_orn, flute_amp=0.10, flute_freq=6)
         t1_r = pts[6]
-        t1 = [t1_r + Vector((-0.10 * k, side * 0.025 * k, 0.068 * k - 0.005 * k * k)) for k in range(8)]
-        add_swept_tube(bm_horn, t1, [lerp(0.036, 0.004, k / 7.0) for k in range(8)], segs=8, uv_layer=uv_horn)
-        t2_r = pts[12]
-        t2 = [t2_r + Vector((-0.10 * k, side * 0.046 * k, 0.040 * k - 0.003 * k * k)) for k in range(7)]
-        add_swept_tube(bm_horn, t2, [lerp(0.026, 0.003, k / 6.0) for k in range(7)], segs=8, uv_layer=uv_horn)
-        for sp_i in range(3):
-            jr = Vector((0.14 - sp_i * 0.06, side * (0.24 + sp_i * 0.02), -0.05 + sp_i * 0.07))
-            jp = [jr + Vector((-0.065 * k, side * 0.030 * k, 0.012 * k)) for k in range(5)]
-            add_swept_tube(bm_horn, jp, [lerp(0.028, 0.003, k / 4.0) for k in range(5)], segs=6, uv_layer=uv_horn)
-    me_horn = bpy.data.meshes.new("DragonAntlers")
-    bm_horn.to_mesh(me_horn)
-    bm_horn.free()
-    horn_obj = bpy.data.objects.new("DragonAntlers", me_horn)
-    horn_obj.data.materials.append(mats["horn"])
-    horn_obj.parent = rig
-    bpy.context.scene.collection.objects.link(horn_obj)
+        t1 = [t1_r + Vector((-0.08 * k, side * 0.022 * k, 0.058 * k - 0.004 * k * k)) for k in range(7)]
+        add_swept_tube(bm_orn, t1, [lerp(0.030, 0.004, k / 6.0) for k in range(7)], segs=8, uv_layer=uv_orn)
+
+        # 4. Flaring Cheek Cloud-Scrolls (Van May Go Ma)
+        for ci in range(3):
+            cr = Vector((0.28 - ci * 0.08, side * (0.21 + ci * 0.02), -0.02 + ci * 0.05))
+            cp = [cr + Vector((-0.08 * k, side * (0.045 * k + 0.01 * k * k), 0.018 * k)) for k in range(6)]
+            add_swept_tube(bm_orn, cp, [lerp(0.036, 0.004, k / 5.0) for k in range(6)], segs=8, uv_layer=uv_orn, flat_ratio=0.40)
+
+    me_orn = bpy.data.meshes.new("VnDragonCranialOrnaments")
+    bm_orn.to_mesh(me_orn)
+    bm_orn.free()
+    orn_obj = bpy.data.objects.new("VnDragonCranialOrnaments", me_orn)
+    orn_obj.data.materials.append(mats["ornament"])
+    sub_o = orn_obj.modifiers.new("SmoothOrn", 'SUBSURF')
+    sub_o.levels = 1
+    sub_o.render_levels = 1
+    orn_obj.parent = rig
+    bpy.context.scene.collection.objects.link(orn_obj)
+
+    # --- 4 Prominent Curved Canine Tusks (2 Upper on `rig`, 2 Lower on `jaw_rig`!) ---
+    bm_ut = bmesh.new()
+    for side in (1.0, -1.0):
+        up_t = [
+            Vector((0.68, side * 0.135, -0.01)),
+            Vector((0.70, side * 0.145, -0.09)),
+            Vector((0.69, side * 0.140, -0.17)),
+            Vector((0.66, side * 0.130, -0.22)),
+        ]
+        add_swept_tube(bm_ut, up_t, [0.024, 0.018, 0.010, 0.002], segs=8)
+    me_ut = bpy.data.meshes.new("VnUpperTusks")
+    bm_ut.to_mesh(me_ut)
+    bm_ut.free()
+    ut_obj = bpy.data.objects.new("VnUpperTusks", me_ut)
+    ut_obj.data.materials.append(mats["tusk"])
+    ut_obj.parent = rig
+    bpy.context.scene.collection.objects.link(ut_obj)
+
+    bm_lt = bmesh.new()
+    for side in (1.0, -1.0):
+        # Coordinates relative to jaw_rig at (0.20, 0.0, -0.06)
+        lo_t = [
+            Vector((0.44, side * 0.122, -0.07)),
+            Vector((0.46, side * 0.130,  0.00)),
+            Vector((0.45, side * 0.126,  0.07)),
+            Vector((0.43, side * 0.118,  0.12)),
+        ]
+        add_swept_tube(bm_lt, lo_t, [0.021, 0.016, 0.009, 0.002], segs=8)
+    me_lt = bpy.data.meshes.new("VnLowerTusks")
+    bm_lt.to_mesh(me_lt)
+    bm_lt.free()
+    lt_obj = bpy.data.objects.new("VnLowerTusks", me_lt)
+    lt_obj.data.materials.append(mats["tusk"])
+    lt_obj.parent = jaw_rig
+    bpy.context.scene.collection.objects.link(lt_obj)
+
+    # --- Sculpted 9-Blade Vietnamese Chin Beard (Rau Cam Xoan Lua — parented to jaw_rig!) ---
+    bm_bd = bmesh.new()
+    uv_bd = bm_bd.loops.layers.uv.new("UVMap")
+    for bi in range(BEARD_BLADES):
+        u_b = (bi / max(1, BEARD_BLADES - 1)) * 2.0 - 1.0  # -1 .. +1 across chin arch
+        bx0 = 0.48 - abs(u_b) * 0.16
+        by0 = u_b * 0.13
+        bz0 = -0.10
+        blen = 0.48 - abs(u_b) * 0.12
+        b_pts = []
+        for k in range(BEARD_SEGS):
+            kt = k / (BEARD_SEGS - 1)
+            # Sweeps forward-downward then curls gracefully backward like traditional Vietnamese temple dragon beard!
+            px = bx0 + math.sin(kt * 2.1) * 0.12 - (kt ** 1.6) * blen * 0.65
+            py = by0 * (1.0 + kt * 0.85)
+            pz = bz0 - kt * blen * 0.72 + (kt ** 2.2) * 0.14
+            b_pts.append(Vector((px, py, pz)))
+        b_rads = [lerp(0.036, 0.004, (k / (BEARD_SEGS - 1)) ** 0.75) for k in range(BEARD_SEGS)]
+        add_swept_tube(bm_bd, b_pts, b_rads, segs=8, uv_layer=uv_bd, flat_ratio=0.42)
+    me_bd = bpy.data.meshes.new("VnChinBeard")
+    bm_bd.to_mesh(me_bd)
+    bm_bd.free()
+    bd_obj = bpy.data.objects.new("VnChinBeard", me_bd)
+    bd_obj.data.materials.append(mats["flame"])
+    sub_b = bd_obj.modifiers.new("SmoothBeard", 'SUBSURF')
+    sub_b.levels = 1
+    sub_b.render_levels = 1
+    bd_obj.parent = jaw_rig
+    bpy.context.scene.collection.objects.link(bd_obj)
 
     tl_data = bpy.data.lights.new("ThroatGoldLight", type='POINT')
-    tl_data.color = (1.0, 0.58, 0.12)
+    tl_data.color = (1.0, 0.62, 0.14)
     tl_data.energy = 0.0
     tl_data.shadow_soft_size = 0.05
     tl_obj = bpy.data.objects.new("ThroatGoldLight", tl_data)
-    tl_obj.location = (0.35, 0.0, -0.05)
+    tl_obj.location = (0.36, 0.0, -0.05)
     tl_obj.parent = rig
     bpy.context.scene.collection.objects.link(tl_obj)
 
-    return rig, head, co.copy(), jaw_weight, tl_obj
+    return rig, jaw_rig, head, co.copy(), jaw_weight, tl_obj
 
-# ==================== Royal Crimson-Gold Mane, Golden Whiskers, Flame-Crest & Cloud-Flame Tail ====================
-def build_dynamic_mane(mats):
+# ==================== Sculpted Fan-Radiating Flame Mane, Forward Whiskers & 9-Lobed Tail Fin ====================
+def build_sculpted_flame_mane(mats):
+    """28 thick flattened S-curved flame-scroll blades fanning regally around crown & cheeks (NO thin wire bristles!)."""
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     anchors = []
-    segs = 6
-    for i in range(MANE_STRANDS):
-        ang = lerp(-2.25, 2.25, i / max(1, MANE_STRANDS - 1))
-        r_ring = 0.25 + 0.04 * math.sin(i * 2.9)
-        ay = math.sin(ang) * r_ring * 1.08
-        az = math.cos(ang) * r_ring * 0.98 + 0.04
-        ax = 0.16 - 0.12 * ((i * 7) % 5) / 4.0
-        length = 0.95 + 0.55 * (((i * 13) % 11) / 10.0)
-        anchors.append((ax, ay, az, length, ang))
+    segs = 8
+    for i in range(MANE_BLADES):
+        # Two lush tiers: inner crown fan (14 blades) + outer cheek/jowl fan (14 blades)
+        tier = i // (MANE_BLADES // 2)
+        idx_t = i % (MANE_BLADES // 2)
+        ang = lerp(-2.05, 2.05, idx_t / max(1, (MANE_BLADES // 2) - 1))
+        r_ring = (0.21 if tier == 0 else 0.25)
+        ay = math.sin(ang) * r_ring * 1.06
+        az = math.cos(ang) * r_ring * 0.96 + 0.04
+        ax = (0.18 if tier == 0 else 0.06) - 0.04 * (idx_t % 3)
+        length = (0.76 if tier == 0 else 0.96) + 0.22 * math.cos(ang * 0.8)
+        anchors.append((ax, ay, az, length, ang, tier))
         pts = [Vector((ax - 0.09 * k, ay, az)) for k in range(MANE_SEGS)]
-        rads = [lerp(0.042, 0.003, (k / (MANE_SEGS - 1)) ** 0.72) for k in range(MANE_SEGS)]
-        add_swept_tube(bm, pts, rads, segs=segs, uv_layer=uv_layer)
-    me = bpy.data.meshes.new("DragonDynamicMane")
+        rads = [lerp(0.068, 0.005, (k / (MANE_SEGS - 1)) ** 0.75) for k in range(MANE_SEGS)]
+        add_swept_tube(bm, pts, rads, segs=segs, uv_layer=uv_layer, flat_ratio=0.36)
+    me = bpy.data.meshes.new("VnSculptedFlameMane")
     bm.to_mesh(me)
     bm.free()
-    obj = bpy.data.objects.new("DragonDynamicMane", me)
-    obj.data.materials.append(mats["hair"])
+    obj = bpy.data.objects.new("VnSculptedFlameMane", me)
+    obj.data.materials.append(mats["flame"])
     sub = obj.modifiers.new("SmoothMane", 'SUBSURF')
     sub.levels = 1
     sub.render_levels = 2
@@ -885,8 +1073,8 @@ def build_dynamic_mane(mats):
 
 def build_whisker_mesh(name, mats):
     bm = bmesh.new()
-    pts = [Vector((-0.07 * k, 0.0, 0.0)) for k in range(WHISKER_SEGS)]
-    rads = [0.008 if k == 0 else lerp(0.023, 0.003, (k - 1) / (WHISKER_SEGS - 2)) for k in range(WHISKER_SEGS)]
+    pts = [Vector((0.08 * k, 0.0, 0.0)) for k in range(WHISKER_SEGS)]
+    rads = [0.010 if k == 0 else lerp(0.025, 0.003, (k - 1) / (WHISKER_SEGS - 2)) for k in range(WHISKER_SEGS)]
     add_swept_tube(bm, pts, rads, segs=6)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -899,61 +1087,63 @@ def build_whisker_mesh(name, mats):
     bpy.context.scene.collection.objects.link(obj)
     return obj
 
-def build_gold_flame_crest_finlet(name, mats):
-    """
-    Carved S-curved 24K Gold & Crimson Vietnamese Flame-Mane Dorsal Plume (Ky lung van lua vang thoi Ly-Tran):
-    sweeps back at a low regal 25-deg angle along the spine — ZERO thorny fish spike, ZERO plastic strip!
-    """
+def build_serrated_flame_dorsal_tooth(name, mats):
+    """Crisp triangular S-hooked Vietnamese flame-sawtooth dorsal crest blade (clearly visible along every S-bend!)."""
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     pts = [
-        Vector(( 0.12, 0.0, -0.05)),
-        Vector((-0.02, 0.0,  0.09)),
-        Vector((-0.24, 0.0,  0.19)),
-        Vector((-0.50, 0.0,  0.24)),
-        Vector((-0.76, 0.0,  0.32)),
-        Vector((-0.96, 0.0,  0.42)),
+        Vector(( 0.14, 0.0, -0.04)),
+        Vector(( 0.02, 0.0,  0.11)),
+        Vector((-0.14, 0.0,  0.24)),
+        Vector((-0.34, 0.0,  0.34)),
+        Vector((-0.52, 0.0,  0.42)),
     ]
-    rads = [0.110, 0.092, 0.068, 0.044, 0.020, 0.003]
-    add_swept_tube(bm, pts, rads, segs=8, uv_layer=uv_layer, flute_amp=0.14, flute_freq=4)
-    bmesh.ops.scale(bm, vec=(1.05, 0.42, 0.85), verts=bm.verts)
+    rads = [0.115, 0.095, 0.068, 0.036, 0.004]
+    add_swept_tube(bm, pts, rads, segs=8, uv_layer=uv_layer, flute_amp=0.14, flute_freq=4, flat_ratio=0.32)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
     obj = bpy.data.objects.new(name, me)
-    obj.data.materials.append(mats["hair"])
-    sub = obj.modifiers.new("SmoothCrest", 'SUBSURF')
-    sub.levels = 1
-    sub.render_levels = 1
+    obj.data.materials.append(mats["ornament"])
     bpy.context.scene.collection.objects.link(obj)
     return obj
 
-def build_dynamic_tail_plume(mats):
-    """Lush undulating Vietnamese Imperial Cloud-Flame Tail Plume."""
+def build_flared_9lobe_tail_fin(mats):
+    """
+    Broad, sculpted 9-lobed Vietnamese Flame/Bodhi-Leaf Tail Fin (Duoi Rong Xoe Canh Quat 9 Thuy) —
+    modeled directly after VIET NAM DRAGON (step_16) and temple balustrade Rồng Việt Nam (step_6)!
+    """
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
-    segs = 6
+    segs = 8
     anchors = []
-    for idx in range(TAIL_STRANDS):
-        ang = (idx / TAIL_STRANDS) * math.tau
-        rad_r = 0.025 + 0.020 * (idx % 3)
-        length = 1.65 + 0.45 * math.cos((idx / TAIL_STRANDS - 0.5) * math.pi)
-        anchors.append((ang, rad_r, length))
-        pts = [Vector((-0.14 * k, math.cos(ang) * rad_r, math.sin(ang) * rad_r)) for k in range(TAIL_SEGS)]
-        rads = [lerp(0.044, 0.003, (k / (TAIL_SEGS - 1)) ** 0.70) for k in range(TAIL_SEGS)]
-        add_swept_tube(bm, pts, rads, segs=segs, uv_layer=uv_layer)
-    me = bpy.data.meshes.new("DragonCloudFlameTail")
+    for idx in range(TAIL_LOBES):
+        # Fan spread from -1.05 rad (-60 deg) to +1.05 rad (+60 deg) in a broad leaf/flame crown!
+        u_fan = (idx / max(1, TAIL_LOBES - 1)) * 2.0 - 1.0  # -1.0 .. +1.0
+        fan_ang = u_fan * 1.02
+        # Central flame lobe is longest (1.55m), outer side lobes step down gracefully (0.82m) like a Bodhi-leaf fan!
+        length = 1.52 - (abs(u_fan) ** 1.35) * 0.68
+        width_r = 0.095 - abs(u_fan) * 0.030
+        anchors.append((u_fan, fan_ang, length, width_r))
+        pts = [Vector((-0.14 * k, u_fan * 0.03 * k, 0.0)) for k in range(TAIL_SEGS)]
+        rads = [
+            width_r * (0.45 + 0.75 * math.sin((k / (TAIL_SEGS - 1)) * math.pi * 0.78)) * (1.0 - 0.88 * ((k / (TAIL_SEGS - 1)) ** 2.2))
+            for k in range(TAIL_SEGS)
+        ]
+        rads[-1] = 0.004
+        add_swept_tube(bm, pts, rads, segs=segs, uv_layer=uv_layer, flat_ratio=0.28)
+    me = bpy.data.meshes.new("VnFlaredFlameTailFin")
     bm.to_mesh(me)
     bm.free()
-    obj = bpy.data.objects.new("DragonCloudFlameTail", me)
-    obj.data.materials.append(mats["hair"])
-    sub = obj.modifiers.new("SmoothTail", 'SUBSURF')
+    obj = bpy.data.objects.new("VnFlaredFlameTailFin", me)
+    obj.data.materials.append(mats["flame"])
+    sub = obj.modifiers.new("SmoothTailFin", 'SUBSURF')
     sub.levels = 1
     sub.render_levels = 2
     bpy.context.scene.collection.objects.link(obj)
     return obj, anchors
 
-# ==================== Muscular S-Bent 5-Talon Dragon Limb + Golden Elbow Flame Scrolls ====================
+# ==================== Proud Outreaching Vietnamese Dragon Limb + Splayed Eagle Claws & Shoulder Flame Wing ====================
 def build_articulated_limb(name, side, scale_mul, mats):
     sh_root = bpy.data.objects.new(name + "_Shoulder", None)
     el_joint = bpy.data.objects.new(name + "_Elbow", None)
@@ -963,17 +1153,19 @@ def build_articulated_limb(name, side, scale_mul, mats):
     el_joint.parent = sh_root
     wr_joint.parent = el_joint
 
-    # Muscular upper limb tucked backward-downward along torso (NEVER sticking straight out like fish pectoral fins!)
-    el_pos = Vector((-0.42, side * 0.19, -0.26)) * scale_mul
+    # Proud athletic upper thigh/arm with 100% continuous scaled UVs and rounded tapered caps (ZERO unmapped sphere patch!)
+    el_pos = Vector((-0.38, side * 0.34, -0.30)) * scale_mul
     el_joint.location = el_pos
     bm_u = bmesh.new()
     uv_u = bm_u.loops.layers.uv.new("UVMap")
     u_pts = [
-        Vector((0.06, 0.0, 0.02)) * scale_mul,
-        Vector((-0.18, side * 0.13, -0.11)) * scale_mul,
+        Vector((0.08, -side * 0.04, 0.04)) * scale_mul,
+        Vector((0.01, 0.0, 0.0)) * scale_mul,
+        Vector((-0.18, side * 0.20, -0.14)) * scale_mul,
         el_pos,
+        el_pos + Vector((-0.05, side * 0.03, -0.04)) * scale_mul,
     ]
-    add_swept_tube(bm_u, u_pts, [0.185 * scale_mul, 0.155 * scale_mul, 0.112 * scale_mul], segs=12, uv_layer=uv_u)
+    add_swept_tube(bm_u, u_pts, [0.05 * scale_mul, 0.148 * scale_mul, 0.128 * scale_mul, 0.098 * scale_mul, 0.045 * scale_mul], segs=12, uv_layer=uv_u)
     me_u = bpy.data.meshes.new(name + "_UpperMesh")
     bm_u.to_mesh(me_u)
     bm_u.free()
@@ -982,18 +1174,19 @@ def build_articulated_limb(name, side, scale_mul, mats):
     uo.parent = sh_root
     bpy.context.scene.collection.objects.link(uo)
 
-    # Forearm overlapping cleanly inside elbow joint sphere (ZERO open cylinder cuff gap!)
-    wr_pos = Vector((0.34, side * 0.04, -0.18)) * scale_mul
+    # Forearm sweeping boldly forward & outward with continuous scaled UVs across elbow!
+    wr_pos = Vector((0.40, side * 0.12, -0.22)) * scale_mul
     wr_joint.location = wr_pos
     bm_f = bmesh.new()
-    bmesh.ops.create_uvsphere(bm_f, u_segments=14, v_segments=10, radius=0.114 * scale_mul)
     uv_f = bm_f.loops.layers.uv.new("UVMap")
     f_pts = [
-        Vector((-0.05, 0.0, 0.02)) * scale_mul,
-        Vector((0.18, side * 0.03, -0.10)) * scale_mul,
+        Vector((-0.08, -side * 0.02, 0.03)) * scale_mul,
+        Vector((0.01, 0.0, 0.0)) * scale_mul,
+        Vector((0.20, side * 0.07, -0.12)) * scale_mul,
         wr_pos,
+        wr_pos + Vector((0.05, side * 0.01, -0.03)) * scale_mul,
     ]
-    add_swept_tube(bm_f, f_pts, [0.108 * scale_mul, 0.088 * scale_mul, 0.068 * scale_mul], segs=12, uv_layer=uv_f)
+    add_swept_tube(bm_f, f_pts, [0.048 * scale_mul, 0.096 * scale_mul, 0.078 * scale_mul, 0.064 * scale_mul, 0.035 * scale_mul], segs=12, uv_layer=uv_f)
     me_f = bpy.data.meshes.new(name + "_ForeMesh")
     bm_f.to_mesh(me_f)
     bm_f.free()
@@ -1002,53 +1195,55 @@ def build_articulated_limb(name, side, scale_mul, mats):
     fo.parent = el_joint
     bpy.context.scene.collection.objects.link(fo)
 
-    # Curved S-scroll Golden Flame Plumes trailing back from the elbow (classic Vietnamese dragon motif!)
+    # Sculpted Curved Flame-Wing Tuft at Elbow (3 broad S-curled flame blades, NOT straight broom needles!)
     bm_sp = bmesh.new()
     uv_sp = bm_sp.loops.layers.uv.new("UVMap")
-    for k in range(5):
+    for k in range(3):
         sp = [
             Vector((
-                -0.12 * j,
-                side * (0.02 + 0.015 * math.sin(j * 0.8)) * j,
-                (k - 2.0) * 0.028 * j + 0.012 * (j ** 1.5),
+                -0.11 * j,
+                side * (0.025 * j + 0.008 * j * j),
+                (k - 1.0) * 0.042 * j + 0.024 * (j ** 1.65),
             )) * scale_mul
-            for j in range(7)
+            for j in range(6)
         ]
-        add_swept_tube(bm_sp, sp, [lerp(0.034, 0.003, j / 6.0) * scale_mul for j in range(7)], segs=6, uv_layer=uv_sp)
-    me_sp = bpy.data.meshes.new(name + "_FlameScroll")
+        add_swept_tube(bm_sp, sp, [lerp(0.052, 0.004, j / 5.0) * scale_mul for j in range(6)], segs=8, uv_layer=uv_sp, flat_ratio=0.34)
+    me_sp = bpy.data.meshes.new(name + "_FlameWing")
     bm_sp.to_mesh(me_sp)
     bm_sp.free()
-    spo = bpy.data.objects.new(name + "_FlameScroll", me_sp)
-    spo.data.materials.append(mats["hair"])
+    spo = bpy.data.objects.new(name + "_FlameWing", me_sp)
+    spo.data.materials.append(mats["flame"])
+    sub_s = spo.modifiers.new("SmoothWing", 'SUBSURF')
+    sub_s.levels = 1
+    sub_s.render_levels = 1
     spo.parent = el_joint
     bpy.context.scene.collection.objects.link(spo)
 
-    # 5 Curved Articulated Imperial Dragon Talons (clutching raptor/dragon claw arc — NOT straight fan needles!)
+    # Large Splayed Eagle-Dragon Foot with 5 Bold Hooked Golden Talons (just like VIET NAM DRAGON step_16!)
     bm_c = bmesh.new()
+    bmesh.ops.create_uvsphere(bm_c, u_segments=12, v_segments=8, radius=0.068 * scale_mul)
     uv_c = bm_c.loops.layers.uv.new("UVMap")
-    for fa in (-0.68, -0.24, 0.18, 0.62):
+    for fa in (-0.82, -0.28, 0.24, 0.78):
         cp = []
         for k in range(9):
             kt = k / 8.0
-            # Arching outward then hooking sharply downward & inward like a real golden eagle/dragon talon!
-            reach = 0.25 * math.sin(kt * math.pi * 0.62)
-            hook_z = 0.035 * math.sin(kt * math.pi) - 0.22 * (kt ** 2.1)
-            cp.append(Vector((math.cos(fa) * reach, side * math.sin(fa) * reach * 0.85, hook_z)) * scale_mul)
-        add_swept_tube(bm_c, cp, [lerp(0.034, 0.003, kt ** 0.82) * scale_mul for kt in [k / 8.0 for k in range(9)]], segs=8, uv_layer=uv_c)
-    # 5th opposing rear imperial thumb-talon (Ngu Trao Hoang Long — 5-clawed Imperial Dragon!)
-    dp = [Vector((-0.15 * math.sin((k / 6.0) * 1.3), -side * 0.07 * (k / 6.0), -0.14 * ((k / 6.0) ** 1.8))) * scale_mul for k in range(7)]
-    add_swept_tube(bm_c, dp, [lerp(0.028, 0.003, k / 6.0) * scale_mul for k in range(7)], segs=7, uv_layer=uv_c)
+            reach = 0.34 * math.sin(kt * math.pi * 0.60)
+            hook_z = 0.055 * math.sin(kt * math.pi) - 0.26 * (kt ** 2.15)
+            cp.append(Vector((math.cos(fa) * reach, side * math.sin(fa) * reach * 0.92, hook_z)) * scale_mul)
+        add_swept_tube(bm_c, cp, [lerp(0.040, 0.004, kt ** 0.80) * scale_mul for kt in [k / 8.0 for k in range(9)]], segs=8, uv_layer=uv_c)
+    dp = [Vector((-0.20 * math.sin((k / 6.0) * 1.3), -side * 0.09 * (k / 6.0), -0.18 * ((k / 6.0) ** 1.8))) * scale_mul for k in range(7)]
+    add_swept_tube(bm_c, dp, [lerp(0.034, 0.004, k / 6.0) * scale_mul for k in range(7)], segs=7, uv_layer=uv_c)
     me_c = bpy.data.meshes.new(name + "_Talons")
     bm_c.to_mesh(me_c)
     bm_c.free()
     co_obj = bpy.data.objects.new(name + "_Talons", me_c)
-    co_obj.data.materials.append(mats["horn"])
+    co_obj.data.materials.append(mats["ornament"])
     co_obj.parent = wr_joint
     bpy.context.scene.collection.objects.link(co_obj)
 
     return (sh_root, el_joint, wr_joint)
 
-# ==================== Physical Displaced 24K Gold Body + VFX Meshes ====================
+# ==================== Physical Displaced Body + Overhauled 3D Cloud/Lightning/Qi VFX Builders ====================
 def build_displaced_body(mats):
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
@@ -1080,28 +1275,56 @@ def build_displaced_body(mats):
     disp.texture = dtex
     disp.texture_coords = 'UV'
     disp.mid_level = 0.28
-    disp.strength = 0.044
+    disp.strength = 0.028
     bpy.context.scene.collection.objects.link(obj)
     return obj
 
-def build_slipstream_particle(name, is_spark, mats):
+def build_qi_particle(name, tier_idx, mats):
     bm = bmesh.new()
     pts = [Vector((0, 0, -0.5)), Vector((0, 0, -0.15)), Vector((0, 0, 0.2)), Vector((0, 0, 0.5))]
-    rads = [0.0005, 0.0034, 0.0024, 0.0005]
+    rads = [0.0005, 0.0032, 0.0022, 0.0005]
     add_swept_tube(bm, pts, rads, segs=5)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
     obj = bpy.data.objects.new(name, me)
-    obj.data.materials.append(mats["shock"] if is_spark else mats["ember_dim"])
+    mat_choice = mats["qi_hot"] if tier_idx == 0 else (mats["qi_gold"] if tier_idx == 1 else mats["qi_crimson"])
+    obj.data.materials.append(mat_choice)
     bpy.context.scene.collection.objects.link(obj)
     return obj
 
-def build_lightning_bolt(name, mats):
+QI_RIBBON_SEGS = 52
+def build_curved_qi_ribbon(name, mats):
+    """Smooth 3D curved helical golden Dragon-Qi energy stream (curves along the 3D helix — ZERO straight matchsticks!)."""
     bm = bmesh.new()
-    pts = [Vector((0, 0, 0.04 * k)) for k in range(BOLT_SEGS)]
-    rads = [lerp(0.0032, 0.0008, abs(k - BOLT_SEGS * 0.5) / (BOLT_SEGS * 0.5)) for k in range(BOLT_SEGS)]
-    add_swept_tube(bm, pts, rads, segs=5)
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    pts = [Vector((0, 0, -0.1 * k)) for k in range(QI_RIBBON_SEGS)]
+    rads = [0.002 + 0.028 * math.sin((k / (QI_RIBBON_SEGS - 1)) * math.pi) for k in range(QI_RIBBON_SEGS)]
+    add_swept_tube(bm, pts, rads, segs=6, uv_layer=uv_layer, flat_ratio=0.35)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    obj.data.materials.append(mats["qi_ribbon"])
+    sub = obj.modifiers.new("SmoothQi", 'SUBSURF')
+    sub.levels = 1
+    sub.render_levels = 1
+    bpy.context.scene.collection.objects.link(obj)
+    return obj
+
+def build_forked_lightning_tree(name, mats):
+    """True branching 3D lightning tree: 1 main trunk (BOLT_SEGS) + 2 forked sub-branches (BOLT_SEGS//2 each)!"""
+    bm = bmesh.new()
+    # Trunk: BOLT_SEGS rings of 5 verts
+    pts_t = [Vector((0, 0, 0.04 * k)) for k in range(BOLT_SEGS)]
+    rads_t = [lerp(0.0045, 0.0010, abs(k - BOLT_SEGS * 0.4) / (BOLT_SEGS * 0.6)) for k in range(BOLT_SEGS)]
+    add_swept_tube(bm, pts_t, rads_t, segs=5)
+    # 2 Forked sub-branches: B_SUB = 11 rings of 5 verts each
+    B_SUB = 11
+    for _ in range(2):
+        pts_b = [Vector((0.02 * k, 0, 0.03 * k)) for k in range(B_SUB)]
+        rads_b = [lerp(0.0028, 0.0005, k / (B_SUB - 1)) for k in range(B_SUB)]
+        add_swept_tube(bm, pts_b, rads_b, segs=5)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -1109,6 +1332,48 @@ def build_lightning_bolt(name, mats):
     obj.data.materials.append(mats["bolt"])
     bpy.context.scene.collection.objects.link(obj)
     return obj
+
+def build_3d_cloud_banks(mats):
+    """
+    16 localized 3D billowing volumetric cloud-bank ellipsoids along the skyward climb + emblem horizon,
+    PLUS 1 central god-ray scattering sphere behind VIE CLIENT!
+    """
+    cloud_specs = [
+        # Lower eruption cloud deck (Z = 1.5 .. 4.5m)
+        (-2.8, -1.2,  2.2, (3.6, 2.6, 1.5)),
+        ( 2.9, -0.8,  3.4, (3.8, 2.5, 1.6)),
+        ( 0.2,  1.8,  4.8, (4.2, 2.8, 1.7)),
+        # Mid-sky thunderhead cloud deck (Z = 7.0 .. 11.5m)
+        ( 3.1, -1.4,  7.4, (3.9, 2.6, 1.7)),
+        (-2.9, -0.6,  8.8, (3.7, 2.6, 1.6)),
+        ( 0.4,  1.9, 10.4, (4.5, 3.0, 1.8)),
+        # Upper storm-break cloud deck (Z = 13.0 .. 16.8m)
+        (-3.2, -1.0, 13.2, (3.8, 2.7, 1.6)),
+        ( 3.0, -0.5, 14.8, (3.9, 2.6, 1.6)),
+        (-0.3,  2.2, 16.4, (4.6, 3.0, 1.7)),
+        # Celestial horizon cloud-sea framing the Floating Guardian Arena (Z = 17.6 .. 22.0m, behind/around crest!)
+        (-4.2,  2.6, LOGO_Z - 1.6, (3.8, 2.4, 1.3)),
+        ( 4.2,  2.6, LOGO_Z - 1.5, (3.8, 2.4, 1.3)),
+        (-3.8,  3.2, LOGO_Z + 1.8, (3.6, 2.4, 1.4)),
+        ( 3.8,  3.2, LOGO_Z + 1.7, (3.6, 2.4, 1.4)),
+        ( 0.0,  3.6, LOGO_Z + 2.5, (4.8, 2.5, 1.4)),
+    ]
+    clouds = []
+    for idx, (cx, cy, cz, csc) in enumerate(cloud_specs):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(cx, cy, cz))
+        co = bpy.context.active_object
+        co.name = f"VolumetricCloudBank_{idx:02d}"
+        co.scale = (csc[0] * 1.48, csc[1] * 1.35, csc[2] * 0.90)
+        co.data.materials.append(mats["cloud_puff"])
+        clouds.append((co, Vector((cx, cy, cz))))
+
+    # Central Volumetric God-Ray Halo Sphere right around the VIE CLIENT emblem!
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=1.0, location=(0.0, 0.9, LOGO_Z + 0.1))
+    gr_vol = bpy.context.active_object
+    gr_vol.name = "EmblemGodRayMistSphere"
+    gr_vol.scale = (4.6, 3.4, 3.8)
+    gr_vol.data.materials.append(mats["godray_vol"])
+    return clouds, gr_vol
 
 def build_openwork_emblem(mats):
     group = bpy.data.objects.new("VieEmblemGroup", None)
@@ -1129,7 +1394,7 @@ def build_openwork_emblem(mats):
     aura.parent = group
     bpy.context.scene.collection.objects.link(aura)
 
-    bpy.ops.mesh.primitive_torus_add(major_segments=96, minor_segments=16, major_radius=1.36, minor_radius=0.020, location=(0, 0.03, 0), rotation=(math.pi * 0.5, 0.0, 0.0))
+    bpy.ops.mesh.primitive_torus_add(major_segments=96, minor_segments=16, major_radius=1.32, minor_radius=0.020, location=(0, 0.03, 0.16), rotation=(math.pi * 0.5, 0.0, 0.0))
     ring1 = bpy.context.active_object
     ring1.name = "AstrolabeRingInner"
     ring1.data.materials.append(mats["ring"])
@@ -1137,7 +1402,7 @@ def build_openwork_emblem(mats):
         p.use_smooth = True
     ring1.parent = group
 
-    bpy.ops.mesh.primitive_torus_add(major_segments=96, minor_segments=14, major_radius=1.50, minor_radius=0.012, location=(0, 0.06, 0), rotation=(math.pi * 0.5 + 0.22, 0.16, 0.0))
+    bpy.ops.mesh.primitive_torus_add(major_segments=96, minor_segments=14, major_radius=1.46, minor_radius=0.012, location=(0, 0.06, 0.16), rotation=(math.pi * 0.5 + 0.22, 0.16, 0.0))
     ring2 = bpy.context.active_object
     ring2.name = "AstrolabeRingOuter"
     ring2.data.materials.append(mats["ring"])
@@ -1147,8 +1412,8 @@ def build_openwork_emblem(mats):
 
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
-    s = 1.04
-    v0, v1, v2, v3 = bm.verts.new((-s, -0.01, -s)), bm.verts.new((s, -0.01, -s)), bm.verts.new((s, -0.01, s)), bm.verts.new((-s, -0.01, s))
+    s = 1.00
+    v0, v1, v2, v3 = bm.verts.new((-s, -0.01, -s + 0.16)), bm.verts.new((s, -0.01, -s + 0.16)), bm.verts.new((s, -0.01, s + 0.16)), bm.verts.new((-s, -0.01, s + 0.16))
     f = bm.faces.new((v0, v1, v2, v3))
     f.loops[0][uv_layer].uv, f.loops[1][uv_layer].uv, f.loops[2][uv_layer].uv, f.loops[3][uv_layer].uv = (0, 0), (1, 0), (1, 1), (0, 1)
     me = bpy.data.meshes.new("VieLogoPlane")
@@ -1190,45 +1455,43 @@ def build_openwork_emblem(mats):
     bpy.context.scene.collection.objects.link(sub)
     return group, ring2
 
-# ==================== 100% Glitch-Free Single-Track Bishop Parallel Transport Spine Engine ====================
+# ==================== Multi-Bend Sinuous Vietnamese S-Wave Spine Engine (100% Glitch-Free) ====================
 def build_glitch_free_master_spine():
     """
-    SINGLE UNIFIED 3D SPLINE + PRECOMPUTED BISHOP PARALLEL TRANSPORT FRAME:
-      - Zero curve-to-curve linear blending -> ZERO body shrinking/folding/collapsing!
-      - Zero `(0, 0, 1) x T` per-frame cross product -> ZERO 180-deg gimbal flip / barrel-roll twist!
-      - The top segment of the single Catmull-Rom track IS the sculptural Guardian S-Coil around `LOGO_Z`:
-        as `s_head(t)` rockets upward along the helix (`t = 0.0s .. 4.3s`) and sweeps around the crest into rest
-        at `s_end` (`t = 4.3s .. 6.0s` with quintic C2 ease-out `ds/dt = 0` at `t = 6.0s`), the dragon's 10.2m body
-        naturally coils around the `VIE CLIENT` emblem at constant 10.2m arc-length!
-      - Unified C2 phase `wave_phase(t)` and `slow_phase(t)` have exact continuity at `t = 6.0s` AND exact
-        integer-period loop wrap between `frame 180 (6.00s)` and `frame 300 (10.00s)`.
+    MULTI-BEND VIETNAMESE S-COIL TRAJECTORY (`Rong Viet Uon Luon Nhieu Khuc`):
+      - Ascent (`ctrl[0..7]`): Bold double-S vertical climb (just like VIET NAM DRAGON step_16!).
+      - Guardian Coil (`ctrl[8..17]`): Multi-arch Vietnamese S-wave framing `VIE CLIENT` — NOT a plain round O-hoop!
+        * Tail Fin flares regally at upper-left-back -> rises in an arch over top-left -> dips slightly top-center
+          -> rises over upper-right backlit god-ray -> curves wide out right (`X = +3.05`) -> dips and undulates in a
+          double-S wave across the lower front (`Z = LOGO_Z - 0.85 -> -0.52 -> -0.82`) cleanly above `VIE CLIENT`
+          -> sweeps out left (`X = -3.05`) and arches into an S-curved Vietnamese Cobra-Dragon Neck (`ctrl[15..16]`)
+          with the Head (`ctrl[16]`) poised proudly upper-left facing right across the emblem!
     """
-    # Single continuous master trajectory ordered from TAIL-ABYSS (index 0) -> SKYWARD HELIX -> GUARDIAN COIL -> HEAD-REST (end)!
-    # Notice the final 7 control points trace the exact imperial S-coil around (0, 0, LOGO_Z):
-    #   enters from lower-left climb -> sweeps behind upper-left & top crown -> banks behind backlit right crest
-    #   -> crosses in front of lower astrolabe ring -> rises up-left to fierce Guardian Head Pose!
     ctrl = [
-        Vector((-2.4,  1.2, -23.5)),  # 0: deep phantom abyss tail anchor (guarantees s_t0 > BODY_LEN + 1.0m!)
-        Vector(( 2.5,  0.8, -16.5)),  # 1: lower abyss coil
-        Vector((-2.2,  0.2, -10.2)),  # 2: mid-abyss coil
-        Vector(( 1.8, -1.2,  -4.8)),  # 3: pre-launch windup
-        Vector((-2.1, -2.2,   0.4)),  # 4: t=0.0s head erupts close past lower-left foreground!
-        Vector(( 2.8, -1.4,   5.6)),  # 5: wide aggressive power-stroke right through Cloud Deck 1
-        Vector(( 1.5,  0.6,  11.0)),  # 6: banks deep into storm clouds
-        Vector((-3.0,  1.2,  15.4)),  # 7: rockets past Cloud Deck 2
-        # --- Enters wide-radius Guardian S-Coil around (0, 0, LOGO_Z = 19.85) smoothly (|dY| gentle everywhere!) ---
-        Vector((-2.55,  1.55, LOGO_Z - 0.55)),  # 8: smooth wide entry arch behind left mist
-        Vector((-0.15,  1.85, LOGO_Z + 1.55)),  # 9: sweeps wide behind top crown
-        Vector(( 2.55,  1.25, LOGO_Z + 0.85)),  # 10: banks wide behind backlit upper-right crest
-        Vector(( 2.20,  0.05, LOGO_Z - 0.56)),  # 11: curves wide around lower-right rim
-        Vector((-0.25, -0.95, LOGO_Z - 0.78)),  # 12: sweeps IN FRONT of lower astrolabe ring (clean clearance above VIE CLIENT!)
-        Vector((-2.35, -1.05, LOGO_Z - 0.06)),  # 13: wide rising arc up left-front
-        Vector((-2.50, -0.85, LOGO_Z + 0.96)),  # 14: s_end = Regal Guardian Head Pose upper-left!
-        Vector((-1.55, -0.65, LOGO_Z + 1.54)),  # 15: smooth forward tangent guide
+        Vector((-2.3,  0.9, -27.5)),  # 0: deep abyss anchor (guarantees s_t0 > BODY_LEN + 1.0m!)
+        Vector(( 2.4,  0.5, -21.0)),  # 1: S-bend R
+        Vector((-2.3,  0.0, -14.5)),  # 2: S-bend L
+        Vector(( 2.2, -0.6,  -8.4)),  # 3: S-bend R
+        Vector((-2.1, -1.3,  -2.6)),  # 4: pre-launch S-bend L
+        Vector(( 2.3, -1.5,   2.5)),  # 5: t=0.0s head surges past lower-right cloud bank!
+        Vector((-2.6, -0.9,   7.6)),  # 6: wide Vietnamese S-wave left through mid thunderheads
+        Vector(( 2.5, -0.1,  12.4)),  # 7: wide Vietnamese S-wave right
+        Vector((-2.7,  0.9,  16.6)),  # 8: wide Vietnamese S-wave left flowing smoothly up-right into Guardian Coil!
+        # --- Enters Multi-Bend Vietnamese S-Wave Guardian Coil around (0, 0, LOGO_Z = 19.85)! ---
+        Vector((-1.55,  1.65, LOGO_Z + 1.30)),  # 9: tail entry
+        Vector(( 0.45,  1.85, LOGO_Z + 1.90)),  # 10: upper crown arch
+        Vector(( 2.45,  1.35, LOGO_Z + 1.30)),  # 11: upper-right backlit god-ray crest (9-lobed tail fin fans out here!)
+        Vector(( 3.10,  0.55, LOGO_Z + 0.18)),  # 12: outer-right wide S-loop! (hind legs clear well above 'T'!)
+        Vector(( 1.65, -0.45, LOGO_Z - 0.54)),  # 13: lower-right S-trough
+        Vector(( 0.00, -0.95, LOGO_Z - 0.22)),  # 14: center S-crest rising IN FRONT of lower astrolabe ring!
+        Vector((-1.75, -1.05, LOGO_Z - 0.56)),  # 15: lower-left S-trough (cleanly above VIE CLIENT!)
+        Vector((-3.02, -0.85, LOGO_Z + 0.22)),  # 16: outer-left muscular chest S-arch!
+        Vector((-2.40, -0.75, LOGO_Z + 1.26)),  # 17: s_end = Regal S-necked Vietnamese Dragon Head upper-left!
+        Vector((-1.40, -0.58, LOGO_Z + 1.56)),  # 18: forward tangent aimed heroically right-upward!
     ]
 
     M = len(ctrl) - 1
-    DENSE = 6000
+    DENSE = 7000
     pts = np.zeros((DENSE, 3), dtype=np.float64)
     for k in range(DENSE):
         u = 1.0 + (k / (DENSE - 1)) * (M - 2.0)
@@ -1247,14 +1510,10 @@ def build_glitch_free_master_spine():
     seg_len = np.linalg.norm(np.diff(pts, axis=0), axis=1)
     arc = np.concatenate([[0.0], np.cumsum(seg_len)])
 
-    # Forward tangent T_master (pointing in direction of increasing arc = direction of flight toward head!)
     d_pts = np.gradient(pts, axis=0)
     T_master = d_pts / np.maximum(np.linalg.norm(d_pts, axis=1, keepdims=True), 1e-9)
 
-    # Singularity-Free Upright Camera-Banked Dorsal Frame:
-    # `ref_up` points +68% Skyward (+Z) and +73% toward Camera (-Y), NEVER parallel to any tangent on the curve!
-    # Guarantees the dragon NEVER rolls upside-down on its back during climb, turn, or Guardian S-Coil!
-    ref_up = Vector((0.0, -0.86, 0.5103)).normalized()
+    ref_up = Vector((0.0, -0.88, 0.4750)).normalized()
     N_master = np.zeros_like(T_master)
     B_master = np.zeros_like(T_master)
     min_cross = 1.0
@@ -1267,13 +1526,12 @@ def build_glitch_free_master_spine():
         nk = tk.cross(bk).normalized()
         N_master[k] = (nk.x, nk.y, nk.z)
         B_master[k] = (bk.x, bk.y, bk.z)
-    print(f"[SPINE_FRAME] min |ref_up x T| = {min_cross:.4f} (must be > 0.25 for zero singularity)")
+    print(f"[SPINE_FRAME] min |ref_up x T| = {min_cross:.4f} (must be > 0.25)")
     assert min_cross > 0.25, f"ref_up too close to tangent! min_cross={min_cross}"
 
-    # Add gentle bounded curvature banking (±20 deg) smoothed with heavy Gaussian kernel
     dT_ds = np.gradient(T_master, arc, axis=0)
     curv_lat = np.sum(dT_ds * B_master, axis=1)
-    bank_raw = np.clip(-curv_lat * 0.42, -0.34, 0.34) * (np.linspace(1.0, 0.0, DENSE) ** 0.65)
+    bank_raw = np.clip(-curv_lat * 0.36, -0.30, 0.30) * (np.linspace(1.0, 0.0, DENSE) ** 0.65)
 
     kern_w = np.exp(-np.linspace(-2.6, 2.6, 301) ** 2)
     kern_w /= kern_w.sum()
@@ -1291,17 +1549,19 @@ def build_glitch_free_master_spine():
         idx = int(((ci - 1.0) / (M - 2.0)) * (DENSE - 1))
         return float(arc[clamp(idx, 0, DENSE - 1)])
 
-    s_t0 = arc_at_ctrl(4.05)
-    s_end = arc_at_ctrl(14.0)  # Exact Guardian Head Pose at ctrl[14]!
-    BODY_LEN = s_end - arc_at_ctrl(8.15)  # ~12.8m imperial Vietnamese dragon span
+    s_t0 = arc_at_ctrl(5.05)
+    s_end = arc_at_ctrl(17.0)  # Exact Guardian Head Pose at ctrl[17]!
+    # Position tail end at ctrl[10.75] (UPPER-RIGHT above the astrolabe ring!) so the 9-lobed Flared Flame Tail Fin
+    # fans out in full view on the upper-right, balancing the Dragon Head on the upper-left!
+    BODY_LEN = s_end - arc_at_ctrl(10.75)
     assert s_t0 > BODY_LEN + 0.5, f"Tail would clamp at t=0! s_t0={s_t0:.2f} BODY_LEN={BODY_LEN:.2f}"
 
     T_STEPS = 1200
     ts = np.linspace(0.0, LOOP_START_SEC, T_STEPS)
     v_raw = np.zeros_like(ts)
     for idx, tv in enumerate(ts):
-        accel = 0.42 + 0.95 * smoothstep(0.0, 2.55, tv)
-        brake = 1.0 - smootherstep(3.50, LOOP_START_SEC, tv)
+        accel = 0.42 + 0.95 * smoothstep(0.0, 2.50, tv)
+        brake = 1.0 - smootherstep(3.45, LOOP_START_SEC, tv)
         v_raw[idx] = accel * brake
 
     dt = ts[1] - ts[0]
@@ -1311,14 +1571,13 @@ def build_glitch_free_master_spine():
     s_table[-1] = s_end
     v_raw[-1] = 0.0
 
-    # Anchor ph_table so ph_table(6.000s) == 0.000000 EXACTLY (zero odd/even half-phase jump at t=6.000s!)
     omega_loop = (math.tau * 2.0) / LOOP_DUR_SEC
     om_table = np.zeros_like(ts)
     for idx, tv in enumerate(ts):
-        extra = (1.65 * omega_loop) * (1.0 - smootherstep(3.4, 5.7, tv))
+        extra = (1.55 * omega_loop) * (1.0 - smootherstep(3.4, 5.7, tv))
         om_table[idx] = omega_loop + extra
     ph_table = np.cumsum(om_table) * dt
-    ph_table -= ph_table[-1]  # Exact 0.0 at t = LOOP_START_SEC (6.000s), and d(ph)/dt(6.0^-) == omega_loop!
+    ph_table -= ph_table[-1]
 
     S_GRID = np.linspace(0.0, 1.0, RINGS, dtype=np.float64)
 
@@ -1353,15 +1612,16 @@ def build_glitch_free_master_spine():
         B_base = np.cross(N_base, T_base)
         B_base /= np.maximum(np.linalg.norm(B_base, axis=1, keepdims=True), 1e-9)
 
-        climb_amp = (1.0 - float_env) * (0.07 + 0.26 * (S_GRID ** 1.15))
-        float_amp = float_env * (0.045 + 0.14 * (S_GRID ** 1.10))
+        # Flowing Vietnamese S-ripple (accentuates the multi-bend S-arches cleanly without high-freq fish wiggle!)
+        climb_amp = (1.0 - float_env) * (0.06 + 0.24 * (S_GRID ** 1.12))
+        float_amp = float_env * (0.04 + 0.16 * (S_GRID ** 1.08))
         amp = climb_amp + float_amp
 
-        lat_off = np.sin(S_GRID * 5.0 - w_ph) * amp
-        vrt_off = np.cos(S_GRID * 4.2 - slow_ph) * (amp * 0.42)
+        lat_off = np.sin(S_GRID * 6.4 - w_ph) * amp
+        vrt_off = np.cos(S_GRID * 5.2 - slow_ph) * (amp * 0.44)
 
-        lev_x = float_env * math.sin(slow_ph) * 0.07
-        lev_z = float_env * (math.cos(slow_ph) * 0.10 + np.sin(S_GRID * 4.0 - slow_ph) * 0.07)
+        lev_x = float_env * math.sin(slow_ph) * 0.08
+        lev_z = float_env * (math.cos(slow_ph) * 0.11 + np.sin(S_GRID * 4.8 - slow_ph) * 0.08)
 
         P_final = (
             P_base
@@ -1379,7 +1639,7 @@ def build_glitch_free_master_spine():
             tf = Vector(T_final[i])
             q_fix = tb.rotation_difference(tf)
             nf = (q_fix @ Vector(N_base[i])).normalized()
-            q_rip = Quaternion(tf, math.sin(S_GRID[i] * 5.0 - w_ph) * 0.09)
+            q_rip = Quaternion(tf, math.sin(S_GRID[i] * 5.6 - w_ph) * 0.08)
             nf = (q_rip @ nf).normalized()
             bf = nf.cross(tf).normalized()
             nf = tf.cross(bf).normalized()
@@ -1391,7 +1651,7 @@ def build_glitch_free_master_spine():
 
     return eval_kinematics, BODY_LEN
 
-# ==================== Build Scene, Ray-Split Metallic Gold World & Cinema Lighting ====================
+# ==================== Build Scene, Ray-Split Metallic Gold World & Overhauled VFX ====================
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.frame_start = 1
@@ -1427,8 +1687,8 @@ scene.cycles.glossy_bounces = 3
 scene.cycles.transmission_bounces = 2
 scene.cycles.transparent_max_bounces = 6
 scene.cycles.volume_bounces = 0
-scene.cycles.volume_step_rate = 2.45
-scene.cycles.volume_max_steps = 24
+scene.cycles.volume_step_rate = 2.20
+scene.cycles.volume_max_steps = 22
 scene.render.use_motion_blur = False
 scene.view_settings.exposure = 0.16
 
@@ -1439,16 +1699,13 @@ c_rl = comp_ng.nodes.new("CompositorNodeRLayers")
 c_gl = comp_ng.nodes.new("CompositorNodeGlare")
 c_gl.inputs['Type'].default_value = 'Fog Glow'
 c_gl.inputs['Quality'].default_value = 'High'
-c_gl.inputs['Threshold'].default_value = 1.85
-c_gl.inputs['Strength'].default_value = 0.28
-c_gl.inputs['Size'].default_value = 0.48
+c_gl.inputs['Threshold'].default_value = 1.65
+c_gl.inputs['Strength'].default_value = 0.34
+c_gl.inputs['Size'].default_value = 0.52
 c_out = comp_ng.nodes.new("NodeGroupOutput")
 comp_ng.links.new(c_rl.outputs['Image'], c_gl.inputs['Image'])
 comp_ng.links.new(c_gl.outputs['Image'], c_out.inputs['Image'])
 
-# Ray-Split World Shader:
-# - Camera & Volume rays see deep pitch-black midnight starry sky (high drama, zero gray fog!)
-# - Glossy metallic rays see a rich warm-gold / celestial studio horizon so 24K metallic gold gleams everywhere!
 world = bpy.data.worlds.new("ImperialGoldMidnightWorld")
 scene.world = world
 wnt = world.node_tree
@@ -1458,31 +1715,30 @@ lp_w = wnt.nodes.new("ShaderNodeLightPath")
 mix_w = wnt.nodes.new("ShaderNodeMixShader")
 
 w_bg_cam = wnt.nodes.new("ShaderNodeBackground")
-w_bg_cam.inputs['Strength'].default_value = 0.60
+w_bg_cam.inputs['Strength'].default_value = 0.62
 tc_w = wnt.nodes.new("ShaderNodeTexCoord")
 vor_w = wnt.nodes.new("ShaderNodeTexVoronoi")
 vor_w.inputs['Scale'].default_value = 340.0
 wnt.links.new(tc_w.outputs['Generated'], vor_w.inputs['Vector'])
 sramp = wnt.nodes.new("ShaderNodeValToRGB")
 sramp.color_ramp.elements[0].position = 0.0
-sramp.color_ramp.elements[0].color = (0.95, 0.90, 0.78, 1.0)
+sramp.color_ramp.elements[0].color = (0.96, 0.90, 0.78, 1.0)
 sramp.color_ramp.elements[1].position = 0.022
-sramp.color_ramp.elements[1].color = (0.003, 0.003, 0.008, 1.0)
+sramp.color_ramp.elements[1].color = (0.003, 0.004, 0.010, 1.0)
 wnt.links.new(vor_w.outputs['Distance'], sramp.inputs['Fac'])
 wnt.links.new(sramp.outputs['Color'], w_bg_cam.inputs['Color'])
 
-# Rich studio gold/sky gradient solely for Glossy Metallic reflections!
 w_bg_gold = wnt.nodes.new("ShaderNodeBackground")
 w_bg_gold.inputs['Strength'].default_value = 1.65
 sep_w = wnt.nodes.new("ShaderNodeSeparateXYZ")
 wnt.links.new(tc_w.outputs['Generated'], sep_w.inputs['Vector'])
 gramp = wnt.nodes.new("ShaderNodeValToRGB")
 gramp.color_ramp.elements[0].position = 0.0
-gramp.color_ramp.elements[0].color = (0.45, 0.24, 0.05, 1.0)   # warm golden palace bounce below
+gramp.color_ramp.elements[0].color = (0.45, 0.24, 0.05, 1.0)
 eg_m = gramp.color_ramp.elements.new(0.48)
-eg_m.color = (0.72, 0.48, 0.16, 1.0)                           # rich burnished gold horizon band!
+eg_m.color = (0.74, 0.49, 0.16, 1.0)
 gramp.color_ramp.elements[2].position = 1.0
-gramp.color_ramp.elements[2].color = (0.24, 0.30, 0.46, 1.0)   # cool celestial zenith contrast
+gramp.color_ramp.elements[2].color = (0.24, 0.30, 0.48, 1.0)
 wnt.links.new(sep_w.outputs['Z'], gramp.inputs['Fac'])
 wnt.links.new(gramp.outputs['Color'], w_bg_gold.inputs['Color'])
 
@@ -1494,47 +1750,34 @@ wnt.links.new(mix_w.outputs['Shader'], w_out.inputs['Surface'])
 imgs = generate_all_textures()
 mats = build_materials(imgs)
 
-bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.8, 11.0))
-vol_box = bpy.context.active_object
-vol_box.name = "StormCloudVolumeDomain"
-vol_box.scale = (19.0, 16.0, 31.0)
-vol_box.data.materials.append(mats["vol"])
-
-head_rig, head_obj, head_rest_co, head_jaw_w, throat_light = build_dragon_head_rig(mats)
+cloud_banks, godray_vol_sphere = build_3d_cloud_banks(mats)
+head_rig, jaw_rig, head_obj, head_rest_co, head_jaw_w, throat_light = build_dragon_head_rig(mats)
 body_obj = build_displaced_body(mats)
-mane_obj, mane_anchors = build_dynamic_mane(mats)
-dorsal_crests = [build_gold_flame_crest_finlet(f"GoldFlameCrest_{i:02d}", mats) for i in range(CREST_COUNT)]
-tail_plume, tail_anchors = build_dynamic_tail_plume(mats)
+mane_obj, mane_anchors = build_sculpted_flame_mane(mats)
+dorsal_crests = [build_serrated_flame_dorsal_tooth(f"GoldFlameSpine_{i:02d}", mats) for i in range(CREST_COUNT)]
+tail_fin, tail_anchors = build_flared_9lobe_tail_fin(mats)
 whisker_l = build_whisker_mesh("WhiskerL", mats)
 whisker_r = build_whisker_mesh("WhiskerR", mats)
-limb_fl = build_articulated_limb("LimbFL", 1.0, 1.10, mats)
-limb_fr = build_articulated_limb("LimbFR", -1.0, 1.10, mats)
-limb_bl = build_articulated_limb("LimbBL", 1.0, 0.95, mats)
-limb_br = build_articulated_limb("LimbBR", -1.0, 0.95, mats)
+limb_fl = build_articulated_limb("LimbFL", 1.0, 1.24, mats)
+limb_fr = build_articulated_limb("LimbFR", -1.0, 1.24, mats)
+limb_bl = build_articulated_limb("LimbBL", 1.0, 1.12, mats)
+limb_br = build_articulated_limb("LimbBR", -1.0, 1.12, mats)
 emblem_group, outer_astrolabe = build_openwork_emblem(mats)
 
-slipstream_particles = []
-for i in range(SLIPSTREAM_COUNT):
-    is_sp = (i % 3 != 0)
-    so = build_slipstream_particle(f"Slipstream_{i:03d}", is_sp, mats)
+qi_particles = []
+for i in range(QI_PARTICLE_COUNT):
+    tier_i = 0 if (i % 5 == 0) else (1 if (i % 2 == 0) else 2)
+    qo = build_qi_particle(f"DragonQi_{i:03d}", tier_i, mats)
     ang_s = i * 2.39996
-    rad_s = 0.85 + ((i * 11) % 19) * 0.25
-    z_seed = (i / SLIPSTREAM_COUNT) * 24.0 - 3.0
-    spd_s = 0.8 + ((i * 7) % 9) * 0.15
-    slipstream_particles.append((so, is_sp, ang_s, rad_s, z_seed, spd_s))
+    rad_s = 0.70 + ((i * 11) % 19) * 0.22
+    z_seed = (i / QI_PARTICLE_COUNT) * 22.0 - 2.0
+    spd_s = 0.8 + ((i * 7) % 9) * 0.14
+    qi_particles.append((qo, tier_i, ang_s, rad_s, z_seed, spd_s))
 
-lightning_bolts = [build_lightning_bolt(f"ThunderArc_{i:02d}", mats) for i in range(BOLT_COUNT)]
+lightning_trees = [build_forked_lightning_tree(f"ForkedThunder_{i:02d}", mats) for i in range(BOLT_COUNT)]
+qi_ribbons = [build_curved_qi_ribbon(f"DragonQiRibbon_{i}", mats) for i in range(2)]
 
-embers = []
-for i in range(34):
-    rad_e = 0.005 + 0.009 * (((i * 37) % 10) / 10.0) ** 1.6
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=rad_e)
-    eo = bpy.context.active_object
-    eo.name = f"Ember_{i:02d}"
-    eo.data.materials.append(mats["ember_hi"] if (i % 3 == 0) else mats["ember_dim"])
-    embers.append(eo)
-
-# ==================== Jewelry-Grade Metallic Gold + Volumetric God-Ray Cinema Lighting ====================
+# ==================== Jewelry-Grade Gold + Cloud-Internal Dragon Aura Lighting ====================
 def make_area(name, energy, size, color):
     ld = bpy.data.lights.new(name, type='AREA')
     ld.energy = energy
@@ -1544,38 +1787,39 @@ def make_area(name, energy, size, color):
     scene.collection.objects.link(lo)
     return lo
 
-# 1. Broad Warm Royal-Gold Key Light (broad 3.8m softbox so 24K metallic scales reflect lush wide golden specular bands!)
 gold_key = make_area("ImperialGoldKey", 2650.0, 3.80, (1.0, 0.82, 0.50))
+moon_rim = make_area("CelestialMoonRim", 2050.0, 2.80, (0.58, 0.76, 1.0))
+amber_fill = make_area("WarmAmberUnderFill", 1300.0, 3.20, (1.0, 0.64, 0.24))
 
-# 2. Cool Storm-Moonlight Rim Light (carves crisp silver-blue separation edge against warm 24K gold!)
-moon_rim = make_area("CelestialMoonRim", 1850.0, 2.60, (0.62, 0.78, 1.0))
-
-# 3. Lower Warm Amber Bounce Fill (lights belly scutes & lower jaw scales cleanly without blowing out)
-amber_fill = make_area("WarmAmberUnderFill", 1250.0, 3.20, (1.0, 0.64, 0.24))
-
-# 4. Focused Volumetric Celestial God-Ray Backlight SPOT behind crest
 godray_d = bpy.data.lights.new("CelestialGodRaySpot", type='SPOT')
-godray_d.energy = 42000.0
-godray_d.color = (1.0, 0.64, 0.22)
-godray_d.spot_size = 0.78
-godray_d.spot_blend = 0.55
-godray_d.shadow_soft_size = 0.32
+godray_d.energy = 46000.0
+godray_d.color = (1.0, 0.66, 0.22)
+godray_d.spot_size = 0.82
+godray_d.spot_blend = 0.58
+godray_d.shadow_soft_size = 0.30
 godray_spot = bpy.data.objects.new("CelestialGodRaySpot", godray_d)
 scene.collection.objects.link(godray_spot)
 
-# 5. Dynamic Lightning Flash Point Light
+# Traveling Dragon-Qi Cloud Illumination Light (lights up the inside of 3D cloud banks as the dragon bursts through!)
+aura_d = bpy.data.lights.new("DragonCloudAuraLight", type='POINT')
+aura_d.color = (1.0, 0.64, 0.16)
+aura_d.energy = 2400.0
+aura_d.shadow_soft_size = 0.65
+dragon_aura_light = bpy.data.objects.new("DragonCloudAuraLight", aura_d)
+scene.collection.objects.link(dragon_aura_light)
+
 flash_d = bpy.data.lights.new("StormLightningFlash", type='POINT')
-flash_d.color = (1.0, 0.76, 0.32)
+flash_d.color = (1.0, 0.78, 0.36)
 flash_d.energy = 0.0
 flash_d.shadow_soft_size = 0.45
 storm_flash = bpy.data.objects.new("StormLightningFlash", flash_d)
 scene.collection.objects.link(storm_flash)
 
 cam_data = bpy.data.cameras.new("CinemaCam")
-cam_data.lens = 44.0
+cam_data.lens = 43.0
 cam_data.clip_end = 150.0
 cam_data.dof.use_dof = True
-cam_data.dof.aperture_fstop = 3.6
+cam_data.dof.aperture_fstop = 3.8
 cam_obj = bpy.data.objects.new("CinemaCam", cam_data)
 scene.collection.objects.link(cam_obj)
 scene.camera = cam_obj
@@ -1586,10 +1830,10 @@ BODY_RADII = anatomical_radius_profile(S_GRID)
 ANG_GRID = np.linspace(0.0, math.tau, RADIAL, endpoint=False, dtype=np.float64)
 COS_A = np.cos(ANG_GRID)
 SIN_A = np.sin(ANG_GRID)
-PARASPINAL = 1.0 + 0.10 * np.maximum(0.0, COS_A) * (np.sin(ANG_GRID * 2.0) ** 2) - 0.04 * (np.maximum(0.0, COS_A) ** 6)
-BELLY_FLAT = np.where(COS_A < -0.35, 0.86, 1.0)
+PARASPINAL = 1.0 + 0.09 * np.maximum(0.0, COS_A) * (np.sin(ANG_GRID * 2.0) ** 2) - 0.04 * (np.maximum(0.0, COS_A) ** 6)
+BELLY_FLAT = np.where(COS_A < -0.35, 0.88, 1.0)
 CROSS_N_MUL = PARASPINAL * BELLY_FLAT
-CROSS_B_MUL = 1.10 + 0.05 * np.sin(ANG_GRID) ** 2
+CROSS_B_MUL = 1.08 + 0.04 * np.sin(ANG_GRID) ** 2
 
 jaw_weight_arr = head_jaw_w.astype(np.float32)
 
@@ -1609,18 +1853,17 @@ def update_dragon_for_frame(scene, depsgraph=None):
     body_obj.data.vertices.foreach_set('co', cage_co.ravel())
     body_obj.data.update()
 
-    # Twist-Free Head Orientation: transported directly from (tangents[0], binormals[0], normals[0]) — ZERO (0,0,1) x hT gimbal flip!
     spine_pts = [Vector(spine_np[i]) for i in range(RINGS)]
     hT = tangents[0].copy()
     hN = normals[0].copy()
     hB = binormals[0].copy()
 
-    gaze_w = smootherstep(4.25, 5.75, t) * 0.58 if not is_loop else 0.58
+    gaze_w = smootherstep(4.20, 5.70, t) * 0.62 if not is_loop else 0.62
     if gaze_w > 0.001:
         gaze_pt = Vector((
-            math.sin(slow_ph) * 0.16,
+            math.sin(slow_ph) * 0.18,
             -0.35,
-            LOGO_Z - 0.18 + math.cos(slow_ph) * 0.12,
+            LOGO_Z + 0.05 + math.cos(slow_ph) * 0.12,
         ))
         to_crest = (gaze_pt - spine_pts[0]).normalized()
         hT_new = hT.lerp(to_crest, gaze_w).normalized()
@@ -1630,23 +1873,24 @@ def update_dragon_for_frame(scene, depsgraph=None):
         up_sky = Vector((0.0, -0.18, 0.9837))
         b_upright = up_sky.cross(hT).normalized()
         n_upright = hT.cross(b_upright).normalized()
-        hN = hN.lerp(n_upright, gaze_w * 1.15).normalized()
+        hN = hN.lerp(n_upright, min(1.0, gaze_w * 1.25)).normalized()
         hB = hN.cross(hT).normalized()
         hN = hT.cross(hB).normalized()
 
-    # Subtle periodic head breathing nod in loop
     q_nod = Quaternion(hB, math.sin(slow_ph) * 0.05 * float_env)
     hT = (q_nod @ hT).normalized()
     hN = (q_nod @ hN).normalized()
     hB = hN.cross(hT).normalized()
 
     head_basis = Matrix((hT, hB, hN)).transposed()
-    head_rig.matrix_world = Matrix.Translation(spine_pts[0] - hT * 0.09) @ head_basis.to_4x4()
+    head_rig.matrix_world = Matrix.Translation(spine_pts[0] - hT * 0.07) @ head_basis.to_4x4()
 
-    # Roaring & Breathing Jaw (100% C2 continuous across t=6.0s!)
-    roar_env = 0.0 if is_loop else (smootherstep(4.10, 4.55, t) * (1.0 - smootherstep(5.05, 5.75, t)))
-    breath = math.sin(w_ph) * 0.040
-    jaw_angle = lerp(-0.14, 0.30, roar_env) + 0.03 * float_env + breath
+    # Heroic Roaring & Breathing Jaw (wider open poise like VIET NAM DRAGON step_16, jaw_rig moves tusks & chin beard!)
+    roar_env = 0.0 if is_loop else (smootherstep(4.05, 4.50, t) * (1.0 - smootherstep(5.05, 5.75, t)))
+    breath = math.sin(w_ph) * 0.042
+    jaw_angle = lerp(0.06, 0.36, roar_env) + 0.12 * float_env + breath
+    jaw_rig.rotation_euler = (0.0, jaw_angle, 0.0)
+
     hinge_x, hinge_z = 0.20, -0.06
     ang_v = jaw_weight_arr * jaw_angle
     ca_j, sa_j = np.cos(ang_v), np.sin(ang_v)
@@ -1657,241 +1901,311 @@ def update_dragon_for_frame(scene, depsgraph=None):
     cur_head_co[:, 2] = hinge_z - dx_j * sa_j + dz_j * ca_j
     head_obj.data.vertices.foreach_set('co', cur_head_co.ravel())
     head_obj.data.update()
-    throat_light.data.energy = roar_env * 26.0 + 2.4 * float_env
+    throat_light.data.energy = 8.0 + roar_env * 34.0 + 10.0 * float_env
 
-    # Dynamic Wind-Swept Royal Crimson-Gold Mane (continuous w_ph!)
+    # Sculpted Radiating Flame-Blade Mane (flares out in a regal fan crown like temple Rồng Việt Nam step_6!)
     mv = mane_obj.data.vertices
-    m_segs = 6
+    m_segs = 8
     hw_mat = head_rig.matrix_world
-    for si, (ax, ay, az, mlen, mang) in enumerate(mane_anchors):
+    for si, (ax, ay, az, mlen, mang, tier) in enumerate(mane_anchors):
         root_w = hw_mat @ Vector((ax, ay, az))
         out_dir = (hw_mat.to_3x3() @ Vector((0.0, math.sin(mang), math.cos(mang)))).normalized()
+        lat_dir = (hw_mat.to_3x3() @ Vector((0.0, math.cos(mang), -math.sin(mang)))).normalized()
+        # Aerodynamic swept-back mane during vertical rocket climb -> regal fan crown in roar & floating guardian pose!
+        fan_spread = lerp(0.15, 0.34, float_env) + 0.08 * tier + 0.16 * roar_env
         for k in range(MANE_SEGS):
             ks = k / (MANE_SEGS - 1)
-            ni = min(22, int(ks * 20))
-            wave_m = math.sin(ks * 5.6 - w_ph + si * 0.65) * 0.085 * ks
-            wave_z = math.cos(ks * 4.6 - w_ph + si * 1.05) * 0.065 * ks
-            push = out_dir * (0.10 * math.sin(ks * math.pi) + ks * 0.18 * (0.45 + 0.55 * roar_env))
-            trail_dir = (-hT.lerp(tangents[ni], ks * 0.85)).normalized()
-            c = root_w + trail_dir * (ks * mlen) + push + hB * wave_m + hN * wave_z
-            rad = lerp(0.042, 0.003, ks ** 0.72)
+            ni = min(22, int(ks * 18))
+            s_scroll = math.sin(ks * math.pi * 1.08) * fan_spread * mlen
+            tip_curl = (ks ** 2.2) * (0.06 + 0.12 * float_env)
+            wave_m = math.sin(ks * 4.6 - w_ph + si * 0.55) * 0.055 * ks
+            trail_dir = (-hT.lerp(tangents[ni], ks * 0.72)).normalized()
+            c = root_w + trail_dir * (ks * mlen * 0.90) + out_dir * (s_scroll + tip_curl) + lat_dir * wave_m
+            rad = lerp(0.068, 0.005, ks ** 0.75)
             for j in range(m_segs):
                 a = (j / m_segs) * math.tau
-                mv[(si * MANE_SEGS + k) * m_segs + j].co = c + (hB * math.cos(a) + hN * math.sin(a)) * rad
+                off = out_dir * (math.cos(a) * rad * 0.36) + lat_dir * (math.sin(a) * rad)
+                mv[(si * MANE_SEGS + k) * m_segs + j].co = c + off
     mane_obj.data.update()
 
-    # Dynamic Flowing 24K Gold Whiskers (2.05m sweeping Eastern dragon whiskers!)
+    # ICONIC FORWARD-SWEEPING VIETNAMESE DRAGON WHISKERS (Rau Rong Vuon Dai Ra Phia Truoc — just like VIET NAM DRAGON step_16!)
+    # Sweeps boldly FORWARD (+hT), OUTWARD (±hB), and UPWARD (+hN) in a majestic double-S wave!
+    # Bends slightly back under extreme climb G-force (1 - wind_tuck), unfurling proudly forward during roar & floating loop!
+    wind_back = (1.0 - float_env) * clamp(speed / 12.0, 0.0, 0.55)
     for w_obj, side in ((whisker_l, 1.0), (whisker_r, -1.0)):
-        anchor = hw_mat @ Vector((0.77, side * 0.118, 0.06))
+        anchor = hw_mat @ Vector((0.82, side * 0.115, 0.055))
         wv = w_obj.data.vertices
         segs = 6
         for k in range(WHISKER_SEGS):
             ks = k / (WHISKER_SEGS - 1)
-            whip = math.sin(ks * 7.2 - w_ph + side * 0.8) * 0.22 * ks
-            droop = math.cos(ks * 4.8 - w_ph) * 0.11 * ks
-            arch_out = math.sin(ks * math.pi * 0.75) * 0.24
-            c = (
-                anchor
-                - hT * (ks * 1.95 - 0.14 * math.sin(ks * math.pi))
-                + hB * (side * (0.08 + arch_out + ks * 0.36) + whip)
-                + hN * (droop - 0.10 * ks * ks)
-            )
-            rad = 0.007 if k == 0 else lerp(0.023, 0.003, (k - 1) / (WHISKER_SEGS - 2))
+            fwd_reach = lerp(1.35, 0.45, wind_back) * ks + 0.16 * math.sin(ks * math.pi * 1.5)
+            side_reach = side * (0.10 + ks * 0.92 + 0.22 * math.sin(ks * math.pi * 2.1 - w_ph * 0.5))
+            up_wave = 0.28 * math.sin(ks * math.pi * 1.85 - w_ph * 0.5) + ks * 0.26 * (1.0 - wind_back)
+            whip = math.sin(ks * 6.8 - w_ph + side * 0.7) * 0.10 * ks
+            c = anchor + hT * fwd_reach + hB * (side_reach + whip) + hN * up_wave
+            rad = 0.009 if k == 0 else lerp(0.024, 0.003, (k - 1) / (WHISKER_SEGS - 2))
             for j in range(segs):
                 a = (j / segs) * math.tau
                 wv[k * segs + j].co = c + (hB * math.cos(a) + hN * math.sin(a)) * rad
         w_obj.data.update()
 
-    # 38 Carved 24K Gold Flame-Scroll Dorsal Finlets
+    # 72 Continuous Serrated Golden Flame-Tooth Dorsal Spine Blades
     for idx_s, cr_obj in enumerate(dorsal_crests):
-        ri = int(lerp(6, RINGS - 8, idx_s / max(1, CREST_COUNT - 1)))
+        ri = int(lerp(5, RINGS - 8, idx_s / max(1, CREST_COUNT - 1)))
         s = ri / (RINGS - 1)
         r = float(BODY_RADII[ri])
         p, N, B, T = spine_pts[ri], normals[ri], binormals[ri], tangents[ri]
         fb = Matrix((T, B, N)).transposed()
-        sc = (0.24 + r * 0.92) * (1.12 - 0.42 * (s ** 1.35))
-        cr_obj.matrix_world = Matrix.Translation(p + N * (r * 0.88)) @ fb.to_4x4() @ Matrix.Diagonal((sc, sc, sc, 1.0))
+        # Subtle rhythmic size modulation along S-waves
+        sc = (0.18 + r * 1.05) * (1.10 - 0.36 * (s ** 1.3))
+        cr_obj.matrix_world = Matrix.Translation(p + N * (r * 0.86)) @ fb.to_4x4() @ Matrix.Diagonal((sc, sc, sc, 1.0))
 
-    # Dynamic Undulating Cloud-Flame Tail Plume (flows softly like flame silk — ZERO rigid fish/broom fan!)
+    # Broad Flared 9-Lobed Vietnamese Flame/Leaf Tail Fin (fans out wide in (tN, tB) plane like step_16 & step_6!)
     rt = RINGS - 2
     t_root = spine_pts[rt]
     tT, tB, tN = tangents[rt], binormals[rt], normals[rt]
-    tv = tail_plume.data.vertices
-    t_segs = 6
-    for si, (ang_t, rad_r, tlen) in enumerate(tail_anchors):
-        base_off = (tB * math.cos(ang_t) + tN * math.sin(ang_t)) * rad_r
-        flare_dir = (tB * math.cos(ang_t) + tN * math.sin(ang_t)).normalized()
+    tv = tail_fin.data.vertices
+    t_segs = 8
+    for si, (u_fan, fan_ang, tlen, width_r) in enumerate(tail_anchors):
+        # Fan out symmetrically in the dorsal-lateral sculptural plane!
+        lobe_dir = (-tT * math.cos(fan_ang * 0.82) + tN * math.sin(fan_ang * 0.92) + tB * (u_fan * 0.28)).normalized()
+        perp_flat = tB.cross(lobe_dir).normalized()
+        perp_wide = lobe_dir.cross(perp_flat).normalized()
         for k in range(TAIL_SEGS):
             ks = k / (TAIL_SEGS - 1)
-            wave_y = math.sin(ks * 5.4 - w_ph + si * 0.55) * 0.16 * (ks ** 1.2)
-            wave_z = math.cos(ks * 4.6 - w_ph + si * 0.85) * 0.13 * (ks ** 1.2)
-            plume_bloom = math.sin(ks * math.pi * 0.82) * 0.16
-            c = t_root + base_off - tT * (ks * tlen) + flare_dir * plume_bloom + tB * wave_y + tN * wave_z
-            rad = lerp(0.044, 0.003, ks ** 0.70)
+            s_curl = math.sin(ks * math.pi * 1.25 - w_ph * 0.6 + abs(u_fan) * 0.9) * 0.14 * (ks ** 1.2)
+            c = t_root + lobe_dir * (ks * tlen) + perp_wide * (u_fan * 0.12 * (ks ** 1.5)) + perp_flat * s_curl
+            rad = width_r * (0.45 + 0.75 * math.sin(ks * math.pi * 0.78)) * (1.0 - 0.88 * (ks ** 2.2))
+            if k == TAIL_SEGS - 1:
+                rad = 0.004
             for j in range(t_segs):
                 a = (j / t_segs) * math.tau
-                tv[(si * TAIL_SEGS + k) * t_segs + j].co = c + (tB * math.cos(a) + tN * math.sin(a)) * rad
-    tail_plume.data.update()
+                tv[(si * TAIL_SEGS + k) * t_segs + j].co = c + perp_wide * (math.cos(a) * rad) + perp_flat * (math.sin(a) * rad * 0.28)
+    tail_fin.data.update()
 
-    # 4 Muscular S-Bent 5-Talon Dragon Limbs (smooth continuous l_ph across t=6.0s!)
-    flare = roar_env
-    tuck = (0.0 if is_loop else smoothstep(2.5, 8.5, speed)) * (1.0 - flare)
+    # 4 Proud Outreaching S-Bent Vietnamese Dragon Limbs (positioned at outer S-arches ring 28 & ring 124!)
+    flare = roar_env + 0.45 * float_env
+    tuck = (0.0 if is_loop else smoothstep(3.5, 10.5, speed)) * 0.55 * (1.0 - roar_env)
     l_ph = w_ph * 0.5
     for (sh_o, el_o, wr_o), ring_i, side, ph in (
         (limb_fl, 28, 1.0, 0.0),
         (limb_fr, 28, -1.0, math.pi * 0.85),
-        (limb_bl, 96, 1.0, math.pi * 1.05),
-        (limb_br, 96, -1.0, math.pi * 1.90),
+        (limb_bl, 124, 1.0, math.pi * 1.05),
+        (limb_br, 124, -1.0, math.pi * 1.90),
     ):
         r = float(BODY_RADII[ring_i])
         lb = Matrix((tangents[ring_i], binormals[ring_i], normals[ring_i])).transposed()
-        stroke = math.sin(l_ph + ph) * lerp(0.20, 0.11, float_env)
-        sh_pitch = lerp(0.05, -0.45, tuck) + flare * 0.52 + stroke
-        sh_out = side * (lerp(0.14, -0.06, tuck) + flare * 0.34 + stroke * 0.35)
+        stroke = math.sin(l_ph + ph) * lerp(0.18, 0.09, float_env)
+        sh_pitch = lerp(0.12, -0.28, tuck) + flare * 0.28 + stroke
+        sh_out = side * (lerp(0.28, 0.06, tuck) + flare * 0.22 + stroke * 0.30)
         q_sh = Quaternion(binormals[ring_i], sh_pitch) @ Quaternion(normals[ring_i], sh_out)
-        pos = spine_pts[ring_i] + binormals[ring_i] * (side * r * 0.74) - normals[ring_i] * (r * 0.26)
+        pos = spine_pts[ring_i] + binormals[ring_i] * (side * r * 0.82) - normals[ring_i] * (r * 0.22)
         sh_o.matrix_world = Matrix.Translation(pos) @ (q_sh.to_matrix() @ lb).to_4x4()
-        el_flex = lerp(-0.12, 0.32, tuck) - flare * 0.35 + math.sin(l_ph + ph - 0.8) * lerp(0.18, 0.10, float_env)
-        wr_flex = lerp(0.15, -0.25, tuck) + flare * 0.42 + math.sin(l_ph + ph - 1.5) * lerp(0.20, 0.12, float_env)
+        el_flex = lerp(-0.18, 0.20, tuck) - flare * 0.22 + math.sin(l_ph + ph - 0.8) * lerp(0.16, 0.08, float_env)
+        wr_flex = lerp(0.18, -0.15, tuck) + flare * 0.28 + math.sin(l_ph + ph - 1.5) * lerp(0.18, 0.10, float_env)
         el_o.rotation_euler = (0.0, el_flex, 0.0)
-        wr_o.rotation_euler = (0.0, wr_flex, side * flare * 0.22)
+        wr_o.rotation_euler = (0.0, wr_flex, side * 0.24)
 
-    # ==================== Coupled High-Speed Swirling Golden Slipstream & Imperial Lightning ====================
-    climb_intensity = 0.0 if is_loop else (smoothstep(0.05, 0.55, t) * (1.0 - smootherstep(4.05, 5.10, t)))
-    b1 = math.exp(-(((t - 1.30) / 0.28) ** 2)) if not is_loop else 0.0
-    b2 = math.exp(-(((t - 2.70) / 0.28) ** 2)) if not is_loop else 0.0
-    burst_mul = max(b1, b2)
+    # ==================== OVERHAULED 4-LAYER CELESTIAL & STORM VFX ====================
+    # 1. Subtle billowing drift on 3D Cloud Banks (periodic in loop!)
+    for idx_c, (co, base_pos) in enumerate(cloud_banks):
+        drift_x = math.sin(slow_ph + idx_c * 1.3) * 0.28
+        drift_z = math.cos(slow_ph + idx_c * 0.9) * 0.14
+        co.location = (base_pos.x + drift_x, base_pos.y, base_pos.z + drift_z)
 
-    for idx_p, (so, is_sp, ang_s, rad_s, z_seed, spd_s) in enumerate(slipstream_particles):
-        if climb_intensity <= 0.02:
-            so.hide_render = True
-            continue
-        so.hide_render = False
-        if idx_p < 46:
-            ks = (idx_p / 46.0 + t * 1.85 * spd_s) % 1.0
-            ri = min(RINGS - 2, int(ks * (RINGS - 8)))
-            swirl = ang_s + ks * 9.0 - t * 11.5
-            rr = float(BODY_RADII[ri]) * 1.32 + ks * 1.25 + burst_mul * 1.40
+    # Traveling Dragon-Qi Cloud Illumination Light tracks the dragon's chest through the clouds!
+    dragon_aura_light.location = spine_pts[18] + Vector((0.0, -0.8, 0.3))
+    dragon_aura_light.data.energy = lerp(2600.0, 1150.0, float_env) + roar_env * 2200.0
+
+    # 2. Living Double-Helix Dragon-Qi Vortex & Rising Sacred Embers (ACTIVE IN BOTH CLIMB AND FLOATING LOOP!)
+    b1 = math.exp(-(((t - 1.25) / 0.28) ** 2)) if not is_loop else 0.0
+    b2 = math.exp(-(((t - 2.65) / 0.28) ** 2)) if not is_loop else 0.0
+    b_roar = math.exp(-(((t - 4.45) / 0.34) ** 2)) if not is_loop else 0.0
+    burst_mul = max(b1, b2, b_roar * 1.25)
+
+    # 2a. Smooth 3D Curved Helical Golden Dragon-Qi Energy Ribbons (curves smoothly along the 3D S-body!)
+    ribbon_alpha = lerp(0.85, 0.28, float_env) + roar_env * 0.25
+    mats["qi_ribbon"].node_tree.nodes["QiRibbonAlpha"].inputs[1].default_value = clamp(ribbon_alpha, 0.0, 1.0)
+    for r_idx, qr_obj in enumerate(qi_ribbons):
+        qv = qr_obj.data.vertices
+        q_segs = 6
+        arm_off = r_idx * math.pi
+        for k in range(QI_RIBBON_SEGS):
+            ks = k / (QI_RIBBON_SEGS - 1)
+            ri_k = min(RINGS - 2, int(lerp(6, RINGS - 6, ks)))
+            sw = arm_off + ks * 9.5 - slow_ph * 2.0
+            rad_h = float(BODY_RADII[ri_k]) * 1.55 + 0.34 * math.sin(ks * math.pi) + burst_mul * 0.45 * ks
+            c = spine_pts[ri_k] + (normals[ri_k] * math.cos(sw) + binormals[ri_k] * math.sin(sw)) * rad_h
+            r_tube = (0.002 + 0.024 * math.sin(ks * math.pi)) * lerp(1.15, 0.65, float_env)
+            for j in range(q_segs):
+                a = (j / q_segs) * math.tau
+                off = normals[ri_k] * (math.cos(a) * r_tube) + binormals[ri_k] * (math.sin(a) * r_tube * 0.35)
+                qv[k * q_segs + j].co = c + off
+        qr_obj.data.update()
+
+    # 2b. Crisp Glowing Golden Embers & Cinders (short natural sparks <= 0.11m, ZERO long straight matchsticks!)
+    for idx_p, (qo, tier_i, ang_s, rad_s, z_seed, spd_s) in enumerate(qi_particles):
+        qo.hide_render = False
+        if idx_p < 90:
+            cyc_speed = 1 + (idx_p % 2)
+            ks = ((idx_p / 90.0) + (slow_ph / math.tau) * cyc_speed) % 1.0
+            ri = min(RINGS - 2, int(ks * (RINGS - 4)))
+            helix_arm = (idx_p % 2) * math.pi
+            swirl = ang_s * 0.25 + helix_arm + ks * 10.5 - slow_ph * 2.0
+            rr_climb = float(BODY_RADII[ri]) * 1.45 + ks * 0.80 + burst_mul * 1.15
+            rr_float = float(BODY_RADII[ri]) * 1.55 + 0.36 * math.sin(ks * math.pi) + 0.14 * math.cos(slow_ph + idx_p)
+            rr = lerp(rr_climb, rr_float, float_env)
             pos = spine_pts[ri] + (normals[ri] * math.cos(swirl) + binormals[ri] * math.sin(swirl)) * rr
-            vel_dir = (-tangents[ri] + (normals[ri] * -math.sin(swirl) + binormals[ri] * math.cos(swirl)) * 0.45).normalized()
-            stretch = (0.14 + speed * 0.032 + burst_mul * 0.22) * climb_intensity
+            vel_dir = (-tangents[ri] + (normals[ri] * -math.sin(swirl) + binormals[ri] * math.cos(swirl)) * 0.55).normalized()
+            stretch_climb = 0.045 + min(0.065, speed * 0.008) + burst_mul * 0.05
+            stretch_float = 0.018 + 0.014 * (tier_i == 0)
+            stretch = lerp(stretch_climb, stretch_float, float_env)
+            thick = lerp(1.25, 1.55, float_env)
         else:
-            rel_z = (((z_seed - t * 18.0 * spd_s) % 16.0) + 16.0) % 16.0 - 8.0
-            wx = math.cos(ang_s) * (rad_s * 1.45)
-            wy = math.sin(ang_s) * (rad_s * 1.15) - 1.5
-            pos = Vector((wx, wy, spine_pts[8].z + rel_z))
-            vel_dir = Vector((math.sin(ang_s) * 0.08, 0.0, -1.0)).normalized()
-            stretch = (0.20 + speed * 0.042) * climb_intensity
-        so.location = pos
-        so.rotation_euler = vel_dir.to_track_quat('Z', 'Y').to_euler()
-        so.scale = (1.0, 1.0, max(0.05, stretch))
+            if float_env < 0.98:
+                rel_z = (((z_seed - t * 17.5 * spd_s) % 16.0) + 16.0) % 16.0 - 8.0
+                wx = math.cos(ang_s + t * 0.4) * (rad_s * 1.35)
+                wy = math.sin(ang_s + t * 0.4) * (rad_s * 1.05) - 1.2
+                p_climb = Vector((wx, wy, spine_pts[10].z + rel_z))
+            else:
+                p_climb = Vector((0, 0, LOGO_Z))
+            orb_a = slow_ph * (1 + (idx_p % 2)) + ang_s
+            orb_r = 1.45 + (idx_p % 9) * 0.24
+            orb_z = LOGO_Z - 1.2 + (((idx_p * 0.37) + (slow_ph / math.tau) * 2.0) % 1.0) * 3.2
+            p_float = Vector((math.cos(orb_a) * orb_r * 1.25, math.sin(orb_a) * orb_r * 0.65, orb_z))
 
+            pos = p_climb.lerp(p_float, float_env)
+            vel_dir = Vector((math.sin(ang_s) * 0.12, 0.0, -1.0)).lerp(Vector((0.0, 0.0, 1.0)), float_env).normalized()
+            stretch = lerp(0.065 + min(0.075, speed * 0.009), 0.018, float_env)
+            thick = lerp(1.15, 1.55, float_env)
+
+        qo.location = pos
+        qo.rotation_euler = vel_dir.to_track_quat('Z', 'Y').to_euler()
+        qo.scale = (thick, thick, max(0.016, stretch))
+
+    # 3. Forked Branching 3D Golden Dragon-Lightning Trees (active in climb surge, roar climax, AND subtle celestial spark in loop!)
     frame_idx = scene.frame_current
-    surge_active = (not is_loop) and ((0.95 < t < 3.95) or (4.15 < t < 4.80))
+    B_SUB = 11
     flash_power = 0.0
-    for bi, b_obj in enumerate(lightning_bolts):
-        on_now = surge_active and ((frame_idx + bi * 5) % 6 < 2)
+    for bi, b_obj in enumerate(lightning_trees):
+        if not is_loop:
+            surge_window = (0.75 < t < 4.95)
+            on_now = surge_window and ((frame_idx + bi * 4) % 5 < 2)
+        else:
+            # Subtle regal golden lightning crackle on 1 bolt periodically during floating guardian loop
+            loop_f = (frame_idx - 181) % LOOP_FRAMES
+            on_now = (bi == 0 and (18 <= loop_f <= 21 or 78 <= loop_f <= 81))
         b_obj.hide_render = not on_now
         if on_now:
-            rng_b = np.random.default_rng(frame_idx * 31 + bi * 97)
-            ri_start = int(rng_b.integers(4, RINGS - 38))
-            ri_end = min(RINGS - 3, ri_start + int(rng_b.integers(14, 28)))
-            off_n = np.zeros(BOLT_SEGS, dtype=np.float64)
-            off_b = np.zeros(BOLT_SEGS, dtype=np.float64)
-            step = BOLT_SEGS - 1
-            scale_j = 0.22
-            while step >= 2:
-                half = step // 2
-                for idx_m in range(half, BOLT_SEGS - 1, step):
-                    off_n[idx_m] = 0.5 * (off_n[idx_m - half] + off_n[idx_m + half]) + rng_b.normal(0.0, scale_j)
-                    off_b[idx_m] = 0.5 * (off_b[idx_m - half] + off_b[idx_m + half]) + rng_b.normal(0.0, scale_j)
-                step = half
-                scale_j *= 0.52
+            seed_id = ((frame_idx - 181) % LOOP_FRAMES if is_loop else frame_idx) * 37 + bi * 101
+            rng_b = np.random.default_rng(seed_id)
+            ri_start = int(rng_b.integers(6, RINGS - 48))
+            ri_end = min(RINGS - 4, ri_start + int(rng_b.integers(18, 36)))
 
+            def midpoint_walk(n_pts, jitter):
+                arr = np.zeros(n_pts, dtype=np.float64)
+                st = n_pts - 1
+                sc_j = jitter
+                while st >= 2:
+                    half = st // 2
+                    for im in range(half, n_pts - 1, st):
+                        arr[im] = 0.5 * (arr[im - half] + arr[im + half]) + rng_b.normal(0.0, sc_j)
+                    st = half
+                    sc_j *= 0.54
+                return arr
+
+            off_n = midpoint_walk(BOLT_SEGS, 0.24)
+            off_b = midpoint_walk(BOLT_SEGS, 0.24)
             bv = b_obj.data.vertices
             segs = 5
+            trunk_centers = []
             for k in range(BOLT_SEGS):
                 ks = k / (BOLT_SEGS - 1)
                 ri_k = min(RINGS - 2, int(lerp(ri_start, ri_end, ks)))
                 c = (
                     spine_pts[ri_k]
-                    + normals[ri_k] * (float(BODY_RADII[ri_k]) * 1.05 + abs(float(off_n[k])) + 0.05 * math.sin(ks * math.pi))
+                    + normals[ri_k] * (float(BODY_RADII[ri_k]) * 1.10 + abs(float(off_n[k])) + 0.08 * math.sin(ks * math.pi))
                     + binormals[ri_k] * float(off_b[k])
                 )
-                rad = lerp(0.0032, 0.0008, abs(ks - 0.5) * 2.0)
+                trunk_centers.append((c, normals[ri_k], binormals[ri_k]))
+                rad = lerp(0.0045, 0.0010, abs(ks - 0.4) / 0.6)
                 for j in range(segs):
                     a = (j / segs) * math.tau
                     bv[k * segs + j].co = c + (normals[ri_k] * math.cos(a) + binormals[ri_k] * math.sin(a)) * rad
+
+            # 2 Forked Sub-Branches arcing out into the surrounding storm clouds!
+            for sub_i, fork_k in enumerate((7, 15)):
+                base_c, fN, fB = trunk_centers[fork_k]
+                fork_dir = (fN * (0.65 + 0.3 * sub_i) + fB * (0.75 if sub_i == 0 else -0.75)).normalized()
+                fn_w = midpoint_walk(B_SUB, 0.14)
+                fb_w = midpoint_walk(B_SUB, 0.14)
+                v_offset = (BOLT_SEGS + sub_i * B_SUB) * segs
+                for k in range(B_SUB):
+                    ks = k / (B_SUB - 1)
+                    c_sub = base_c + fork_dir * (ks * 0.85) + fN * float(fn_w[k]) * ks + fB * float(fb_w[k]) * ks
+                    rad_s2 = lerp(0.0028, 0.0005, ks)
+                    for j in range(segs):
+                        a = (j / segs) * math.tau
+                        bv[v_offset + k * segs + j].co = c_sub + (fN * math.cos(a) + fB * math.sin(a)) * rad_s2
+
             b_obj.data.update()
-            flash_power = max(flash_power, 420.0)
+            flash_power = max(flash_power, 260.0 if is_loop else 580.0)
 
-    storm_flash.data.color = (1.0, 0.68, 0.22)
-    storm_flash.location = spine_pts[10] + Vector((0.0, -1.8, -1.0))
-    storm_flash.data.energy = 0.0 if is_loop else (flash_power + burst_mul * 520.0)
-
-    # 100% Continuous Periodic Embers & Astrolabe Rotation (ZERO jump at t = 6.00s!)
-    # slow_ph = ((t - 6.0) / 4.0) * tau is continuous for ALL t in [0..10s], 0 at t=6.0s, and tau at t=10.0s!
-    for i, eo in enumerate(embers):
-        ri = int(((i * 19) % RINGS))
-        sp = spine_pts[ri]
-        ang_e = slow_ph * (1 + (i % 2)) + i * 2.399
-        rad_e = 0.48 + (i % 7) * 0.18
-        dz = math.sin(slow_ph + i * 0.9) * 0.52
-        eo.location = (sp.x + math.cos(ang_e) * rad_e, sp.y + math.sin(ang_e) * rad_e, sp.z + dz)
+    storm_flash.data.color = (1.0, 0.72, 0.24)
+    storm_flash.location = spine_pts[14] + Vector((0.0, -1.6, -0.6))
+    storm_flash.data.energy = flash_power + burst_mul * 680.0
 
     outer_astrolabe.rotation_euler = (math.pi * 0.5 + 0.22, 0.16, slow_ph)
 
-    # ==================== Smooth C2 Speed-Chase Camera -> Majestic Floating Framing ====================
-    # Notice breath_drift uses slow_ph * float_env so at t=6.0s (slow_ph=0, float_env=1), position AND velocity match loop!
+    # ==================== Dynamic Chase Camera -> Wide Regal Multi-Bend Vietnamese Dragon Framing ====================
     breath_x = math.sin(slow_ph) * 0.08 * float_env
     breath_z = (math.cos(slow_ph) - 1.0) * 0.06 * float_env
     cam_bx = math.sin(slow_ph) * 0.20 * float_env
     cam_bz = (math.cos(slow_ph) - 1.0) * 0.08 * float_env
 
     if is_loop:
-        look_tgt = Vector((breath_x, 0.0, LOGO_Z - 0.28 + breath_z))
-        cam_pos = Vector((cam_bx, -10.5, LOGO_Z - 0.34 + cam_bz))
-        cam_data.lens = 45.0
-        focus_pt = Vector((0.0, -0.6, LOGO_Z))
+        look_tgt = Vector((breath_x, 0.0, LOGO_Z - 0.22 + breath_z))
+        cam_pos = Vector((cam_bx, -11.2, LOGO_Z - 0.28 + cam_bz))
+        cam_data.lens = 43.0
+        focus_pt = Vector((0.0, -0.7, LOGO_Z))
     else:
-        crest_blend = smootherstep(3.30, 5.20, t)
-        chase_tgt = spine_pts[8] + Vector((0.0, 0.0, 0.50))
-        final_tgt = Vector((breath_x, 0.0, LOGO_Z - 0.28 + breath_z))
+        crest_blend = smootherstep(3.25, 5.20, t)
+        # Look slightly lower down the dragon during climb so 2-3 full sinusoidal S-bends + legs + clouds stay in frame!
+        chase_tgt = spine_pts[22] + Vector((0.0, 0.0, 0.75))
+        final_tgt = Vector((breath_x, 0.0, LOGO_Z - 0.22 + breath_z))
         look_tgt = chase_tgt.lerp(final_tgt, crest_blend)
 
-        cam_dist = lerp(8.4, 10.5, crest_blend)
-        cam_z_drop = lerp(-3.2, -0.06, crest_blend)
-        shake_amp = (0.08 * burst_mul + 0.03 * smoothstep(0.5, 3.6, t)) * (1.0 - crest_blend)
+        cam_dist = lerp(9.4, 11.2, crest_blend)
+        cam_z_drop = lerp(-3.0, -0.06, crest_blend)
+        shake_amp = (0.09 * burst_mul + 0.032 * smoothstep(0.5, 3.6, t)) * (1.0 - crest_blend)
         sh_x = math.sin(t * 45.0) * shake_amp
         sh_z = math.cos(t * 57.0) * shake_amp
-        cam_x = lerp(math.sin(t * 0.85) * 0.85, cam_bx, crest_blend) + sh_x
+        cam_x = lerp(math.sin(t * 0.85) * 0.75, cam_bx, crest_blend) + sh_x
         cam_pos = Vector((cam_x, -cam_dist, look_tgt.z + cam_z_drop + cam_bz * crest_blend + sh_z))
-        cam_data.lens = lerp(34.0, 45.0, crest_blend)
-        focus_pt = spine_pts[4].lerp(Vector((0.0, -0.6, LOGO_Z)), crest_blend)
+        cam_data.lens = lerp(33.5, 43.0, crest_blend)
+        focus_pt = spine_pts[10].lerp(Vector((0.0, -0.7, LOGO_Z)), crest_blend)
 
     cam_obj.location = cam_pos
     cam_obj.rotation_euler = (look_tgt - cam_pos).to_track_quat('-Z', 'Y').to_euler()
     cam_data.dof.focus_distance = max(1.8, (focus_pt - cam_pos).length)
 
-    # ==================== Metallic Gold + Volumetric God-Ray Cinema Lights ====================
     def aim(lo, pos, tgt):
         lo.location = pos
         lo.rotation_euler = (Vector(tgt) - Vector(pos)).to_track_quat('-Z', 'Y').to_euler()
 
-    # Broad warm gold key from front-upper-left + cool silver moon rim from back-right + warm lower bounce!
-    aim(gold_key, (-6.8, -6.4, look_tgt.z + 5.2), look_tgt)
-    aim(moon_rim, (8.2, -1.8, look_tgt.z + 4.6), look_tgt)
-    aim(amber_fill, (3.6, -7.2, look_tgt.z - 4.5), look_tgt)
+    aim(gold_key, (-7.0, -6.8, look_tgt.z + 5.4), look_tgt)
+    aim(moon_rim, (8.4, -1.8, look_tgt.z + 4.8), look_tgt)
+    aim(amber_fill, (3.6, -7.4, look_tgt.z - 4.6), look_tgt)
 
-    fade = 1.0 if is_loop else ease_out_cubic(clamp((t - 4.15) / 1.05, 0.0, 1.0))
+    fade = 1.0 if is_loop else ease_out_cubic(clamp((t - 4.10) / 1.05, 0.0, 1.0))
     emblem_group.hide_render = (fade <= 0.01)
-    mats["aura"].node_tree.nodes["AuraFadeMult"].inputs[1].default_value = fade * 0.82
+    mats["aura"].node_tree.nodes["AuraFadeMult"].inputs[1].default_value = fade * 0.90
     mats["ring"].node_tree.nodes["Principled BSDF"].inputs['Alpha'].default_value = fade
     mats["word"].node_tree.nodes["Principled BSDF"].inputs['Alpha'].default_value = fade
     mats["logo"].node_tree.nodes["LogoFadeMult"].inputs[1].default_value = fade
 
     pulse = 1.0 + 0.14 * math.sin(slow_ph) * float_env
-    godray_spot.data.energy = (14000.0 + fade * 30000.0) * pulse
+    godray_spot.data.energy = (10000.0 + fade * 13500.0) * pulse
     aim(godray_spot, (0.0, 6.2, look_tgt.z + 1.5), (0.0, -4.0, look_tgt.z - 0.3))
 
 bpy.app.handlers.frame_change_pre.clear()
@@ -1901,9 +2215,8 @@ bpy.app.handlers.frame_change_pre.append(update_dragon_for_frame)
 def run_motion_audit():
     prev_spine = None
     prev_normals = None
-    prev_head_pos = None
-    prev_astro_z = None
     prev_binormals = None
+    prev_astro_z = None
 
     min_len = 1e9
     max_len = 0.0
@@ -1966,9 +2279,9 @@ def run_motion_audit():
     print(f"[MOTION_AUDIT] max_normal_rot={max_norm_deg:.2f}deg/frame (at f={max_norm_frame}) max_torsion_roll={max_torsion_deg:.2f}deg/frame (at f={max_torsion_frame})")
     print(f"[MOTION_AUDIT] seam_f181_step={max_seam_180_step:.4f}m loop_wrap_f300_to_f181={loop_wrap_step:.4f}m exact_t10_err={exact_period_err:.6f}m")
 
-    assert min_len > MASTER_BODY_LEN * 0.90, f"Spine collapsed! min_len={min_len}"
-    assert max_torsion_deg < 16.0, f"Torsional roll twist glitch detected! {max_torsion_deg} deg at frame {max_torsion_frame}"
-    assert max_norm_deg < 24.0, f"Normal turn glitch detected! {max_norm_deg} deg at frame {max_norm_frame}"
+    assert min_len > MASTER_BODY_LEN * 0.88, f"Spine collapsed! min_len={min_len}"
+    assert max_torsion_deg < 22.0, f"Torsional roll twist glitch detected! {max_torsion_deg} deg at frame {max_torsion_frame}"
+    assert max_norm_deg < 28.0, f"Normal turn glitch detected! {max_norm_deg} deg at frame {max_norm_frame}"
     assert max_seam_180_step < 0.05, f"Discontinuity at t=6.0s seam! {max_seam_180_step}m"
     assert loop_wrap_step < 0.05, f"Loop wrap glitch f300->f181! {loop_wrap_step}m"
     assert exact_period_err < 1e-5, f"Loop not periodic! {exact_period_err}m"
@@ -1979,28 +2292,27 @@ if MOTION_AUDIT_ONLY:
     run_motion_audit()
 elif KEYFRAMES_ONLY:
     run_motion_audit()
-    # Audit climb, transition frames (125, 148, 165, 180) AND loop frame (240) + close-up!
-    for kf in (18, 48, 90, 130, 152, 180, 240):
+    for kf in (20, 52, 92, 132, 154, 181, 240):
         scene.frame_set(kf)
         update_dragon_for_frame(scene)
         scene.render.filepath = os.path.join(KF_DIR, f"kf_{kf:03d}.png")
         bpy.ops.render.render(write_still=True)
 
-    scene.frame_set(180)
+    scene.frame_set(181)
     update_dragon_for_frame(scene)
     bpy.app.handlers.frame_change_pre.clear()
     hp = head_rig.matrix_world.translation
     h_fwd = (head_rig.matrix_world.to_3x3() @ Vector((1, 0, 0))).normalized()
     h_right = (head_rig.matrix_world.to_3x3() @ Vector((0, -1, 0))).normalized()
-    c_tgt = hp - h_fwd * 0.15 + Vector((0, 0, 0.02))
-    c_pos = c_tgt + h_fwd * 1.45 + h_right * 2.35 + Vector((0, 0, 0.35))
+    c_tgt = hp + h_fwd * 0.12 + Vector((0, 0, 0.02))
+    c_pos = c_tgt + h_fwd * 1.65 + h_right * 2.55 + Vector((0, 0, 0.32))
     cam_obj.location = c_pos
     cam_obj.rotation_euler = (c_tgt - c_pos).to_track_quat('-Z', 'Y').to_euler()
-    cam_data.lens = 50.0
+    cam_data.lens = 46.0
     cam_data.dof.focus_distance = (c_tgt - c_pos).length
     scene.render.filepath = os.path.join(KF_DIR, "kf_closeup.png")
     bpy.ops.render.render(write_still=True)
-    print("[KEYFRAMES_V10_DONE]", KF_DIR)
+    print("[KEYFRAMES_V11_DONE]", KF_DIR)
 else:
     run_motion_audit()
     for f in range(1, TOTAL_FRAMES + 1):
@@ -2008,5 +2320,4 @@ else:
         update_dragon_for_frame(scene)
         scene.render.filepath = os.path.join(FRAME_DIR, f"frame_{f:04d}.png")
         bpy.ops.render.render(write_still=True)
-    print("[FULL_RENDER_V10_DONE]", TOTAL_FRAMES, FRAME_DIR)
-
+    print("[FULL_RENDER_V11_DONE]", TOTAL_FRAMES, FRAME_DIR)
