@@ -6,9 +6,13 @@ import type { BoostSettings, BoostPreset, FpsTuneReport, HardwareInfo, LiveTelem
 
 function resolveBinary(winName: string, posixName: string): string | null {
   const binaryName = process.platform === 'win32' ? winName : posixName;
+  const subDir = process.platform === 'darwin' ? `macos-${process.arch}` : process.platform === 'linux' ? `linux-${process.arch}` : '';
   const candidates = [
+    subDir ? path.join(process.resourcesPath ?? '', 'native', subDir, binaryName) : '',
     path.join(process.resourcesPath ?? '', 'native', binaryName),
+    subDir ? path.resolve(__dirname, '..', 'native', 'dist', subDir, binaryName) : '',
     path.resolve(__dirname, '..', 'native', 'dist', binaryName),
+    subDir ? path.resolve(process.cwd(), 'native', 'dist', subDir, binaryName) : '',
     path.resolve(process.cwd(), 'native', 'dist', binaryName),
   ];
   for (const c of candidates) {

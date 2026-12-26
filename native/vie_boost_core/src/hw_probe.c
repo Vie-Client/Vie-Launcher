@@ -191,12 +191,46 @@ VIE_API int vie_probe_hardware(VieHardwareInfo* out_info) {
         }
         fclose(fp);
     }
+
+    FILE* cpu_fp = fopen("/proc/cpuinfo", "r");
+    if (cpu_fp) {
+        char line[256];
+        int phys_cores = 0;
+        while (fgets(line, sizeof(line), cpu_fp)) {
+            int c = 0;
+            if (sscanf(line, "cpu cores : %d", &c) == 1 && c > phys_cores) {
+                phys_cores = c;
+            }
+        }
+        fclose(cpu_fp);
+        if (phys_cores > 0) {
+            out_info->physical_cores = phys_cores;
+            out_info->p_core_count = phys_cores;
+        }
+    }
 #if defined(__ANDROID__)
     snprintf(out_info->os_name, sizeof(out_info->os_name), "Android");
     snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "Mobile GPU");
 #else
     snprintf(out_info->os_name, sizeof(out_info->os_name), "Linux");
     snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "OpenGL / Vulkan GPU");
+    FILE* gpu_fp = fopen("/sys/class/drm/card0/device/uevent", "r");
+    if (gpu_fp) {
+        char line[256];
+        while (fgets(line, sizeof(line), gpu_fp)) {
+            if (strstr(line, "PCI_ID=10DE:") != NULL) {
+                snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "NVIDIA GPU (Linux)");
+                break;
+            } else if (strstr(line, "PCI_ID=1002:") != NULL) {
+                snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "AMD Radeon GPU (Linux)");
+                break;
+            } else if (strstr(line, "PCI_ID=8086:") != NULL) {
+                snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "Intel GPU (Linux)");
+                break;
+            }
+        }
+        fclose(gpu_fp);
+    }
 #endif
 #endif
 
