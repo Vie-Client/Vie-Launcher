@@ -218,11 +218,11 @@ function createMainWindow(): void {
 
         // Capture 5 deterministic Blender Cycles cinema dragon keyframes (8.8s)
         const splashFrames: Array<[string, number, number]> = [
-          ['splash-ascend-1.png', 1.47, 260],
-          ['splash-ascend-fast.png', 4.13, 240],
-          ['splash-stop.png', 5.47, 240],
-          ['splash-orbit-front.png', 7.13, 240],
-          ['splash-orbit-back.png', 8.23, 260],
+          ['splash-ascend-1.png', 1.40, 260],
+          ['splash-ascend-fast.png', 3.83, 240],
+          ['splash-stop.png', 5.40, 240],
+          ['splash-orbit-front.png', 6.60, 240],
+          ['splash-orbit-back.png', 8.20, 260],
         ];
         for (const [fname, seekSec, waitMs] of splashFrames) {
           await mainWindow!.webContents.executeJavaScript(`window.__vieShowSplash?.(true, false, ${seekSec})`);

@@ -149,7 +149,7 @@ export function LauncherSplash({
       exit={{ opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
       onClick={triggerDone}
-      className="fixed inset-0 z-[100] flex cursor-pointer select-none flex-col items-center justify-center bg-[#030408]"
+      className="fixed inset-0 z-[100] flex cursor-pointer select-none flex-col items-center justify-center overflow-hidden bg-[#020307]"
       style={
         showStaticEmblem
           ? {
@@ -186,7 +186,7 @@ export function LauncherSplash({
             setIntroDone(true);
           }}
           onError={() => setVideoError(true)}
-          className="h-full w-full object-cover"
+          className="h-full w-full -translate-y-5 object-cover"
         />
       ) : use3DFallback ? (
         <DragonIntro3D
@@ -206,7 +206,7 @@ export function LauncherSplash({
         </div>
       )}
 
-      <div className="pointer-events-none absolute bottom-7 left-10 right-10 z-20">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-[#020307] via-[#020307]/80 to-transparent px-10 pb-3.5 pt-7">
         <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
           <motion.div
             initial={{ width: '12%' }}
@@ -215,7 +215,7 @@ export function LauncherSplash({
             className="vie-progress-shimmer h-full rounded-full"
           />
         </div>
-        <div className="mt-2.5 flex items-center justify-between text-[11px] text-ink-muted">
+        <div className="mt-2 flex items-center justify-between text-[11px] text-ink-muted">
           <span>{appReady ? t('splashReady') : t('splashPreparing')}</span>
           <span>{t('splashSkipHint')}</span>
         </div>
