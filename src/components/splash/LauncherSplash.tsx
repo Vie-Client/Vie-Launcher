@@ -2,12 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import vieIntroVideo from '../../assets/vie-intro.webm';
 import vieDragonLogo from '../../assets/vie-logo.png';
+import { DragonIntro3D } from './DragonIntro3D';
 import { useI18n } from '../../i18n/I18nContext';
 
 interface LauncherSplashProps {
   appReady: boolean;
   reduceMotion: boolean;
   forceDragonMode?: boolean;
+  seekTimeSec?: number | null;
   onDone: () => void;
 }
 
@@ -15,51 +17,60 @@ export function LauncherSplash({
   appReady,
   reduceMotion,
   forceDragonMode = false,
+  seekTimeSec = null,
   onDone,
 }: LauncherSplashProps) {
   const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const doneRef = useRef(false);
-  const [videoEnded, setVideoEnded] = useState(false);
+  const [introDone, setIntroDone] = useState(false);
   const [videoError, setVideoError] = useState(false);
+  const [webglError, setWebglError] = useState(false);
   const [progress, setProgress] = useState(18);
 
-  const showDragonFallback = reduceMotion || videoError || forceDragonMode;
+  const isSeeking = seekTimeSec !== null && seekTimeSec !== undefined;
+  const use3DDragon = !reduceMotion && !forceDragonMode && !webglError;
+  const useVideoFallback = !use3DDragon && !reduceMotion && !forceDragonMode && !videoError;
+  const showStaticEmblem = !use3DDragon && !useVideoFallback;
 
   const triggerDone = () => {
-    if (doneRef.current) return;
+    if (isSeeking || doneRef.current) return;
     doneRef.current = true;
     onDone();
   };
 
-  // Smooth progress rail animation
   useEffect(() => {
-    const t1 = window.setTimeout(() => setProgress((p) => (p < 72 ? 72 : p)), 380);
+    if (isSeeking) {
+      setProgress(Math.round(Math.min(100, Math.max(12, ((seekTimeSec ?? 0) / 4.05) * 100))));
+      return;
+    }
+    const t1 = window.setTimeout(() => setProgress((p) => (p < 72 ? 72 : p)), 480);
     return () => window.clearTimeout(t1);
-  }, []);
+  }, [isSeeking, seekTimeSec]);
 
   useEffect(() => {
-    if (appReady) {
+    if (!isSeeking && appReady) {
       setProgress(100);
     }
-  }, [appReady]);
+  }, [appReady, isSeeking]);
 
-  // Auto-dismiss for dragon fallback or once video ends & app is ready
   useEffect(() => {
-    if (showDragonFallback && appReady) {
+    if (isSeeking) return;
+    if (showStaticEmblem && appReady) {
       const timer = window.setTimeout(triggerDone, 1100);
       return () => window.clearTimeout(timer);
     }
-    if (!showDragonFallback && videoEnded && appReady) {
+    if (!showStaticEmblem && introDone && appReady) {
       triggerDone();
     }
-  }, [showDragonFallback, videoEnded, appReady]);
+  }, [isSeeking, showStaticEmblem, introDone, appReady]);
 
-  // Hard safety timeout so splash can never hang
+  // Hard safety timeout so splash can never hang (suspended during deterministic seek capture)
   useEffect(() => {
-    const guard = window.setTimeout(triggerDone, 4200);
+    if (isSeeking) return;
+    const guard = window.setTimeout(triggerDone, 4900);
     return () => window.clearTimeout(guard);
-  }, []);
+  }, [isSeeking]);
 
   // Skip via Escape, Space, or Enter
   useEffect(() => {
@@ -71,17 +82,17 @@ export function LauncherSplash({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [isSeeking]);
 
   return (
     <motion.div
       initial={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: reduceMotion ? 0 : 0.32, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: reduceMotion ? 0 : 0.34, ease: [0.22, 1, 0.36, 1] }}
       onClick={triggerDone}
-      className="fixed inset-0 z-[100] flex cursor-pointer select-none flex-col items-center justify-center bg-[#000000]"
+      className="fixed inset-0 z-[100] flex cursor-pointer select-none flex-col items-center justify-center bg-[#060609]"
       style={
-        showDragonFallback
+        showStaticEmblem
           ? {
               background:
                 'radial-gradient(circle at 50% 45%, rgba(92,14,16,0.34) 0%, rgba(28,6,7,0.18) 38%, #070304 75%, #050203 100%)',
@@ -91,17 +102,13 @@ export function LauncherSplash({
       role="status"
       aria-label="Vie Launcher loading"
     >
-      {showDragonFallback ? (
-        <div className="flex flex-col items-center justify-center">
-          <img
-            src={vieDragonLogo}
-            alt="Vie Launcher"
-            className={`h-40 w-40 object-contain drop-shadow-[0_14px_34px_rgba(220,38,38,0.28)] ${
-              reduceMotion ? '' : 'vie-dragon-breathe'
-            }`}
-          />
-        </div>
-      ) : (
+      {use3DDragon ? (
+        <DragonIntro3D
+          seekTimeSec={seekTimeSec}
+          onComplete={() => setIntroDone(true)}
+          onWebGlError={() => setWebglError(true)}
+        />
+      ) : useVideoFallback ? (
         <video
           ref={videoRef}
           src={vieIntroVideo}
@@ -114,18 +121,28 @@ export function LauncherSplash({
               videoRef.current.playbackRate = 1.25;
             }
           }}
-          onEnded={() => setVideoEnded(true)}
+          onEnded={() => setIntroDone(true)}
           onError={() => setVideoError(true)}
           className="w-[72%] max-w-[780px] object-contain"
         />
+      ) : (
+        <div className="flex flex-col items-center justify-center">
+          <img
+            src={vieDragonLogo}
+            alt="Vie Launcher"
+            className={`h-40 w-40 object-contain drop-shadow-[0_14px_34px_rgba(220,38,38,0.28)] ${
+              reduceMotion ? '' : 'vie-dragon-breathe'
+            }`}
+          />
+        </div>
       )}
 
-      <div className="pointer-events-none absolute bottom-7 left-10 right-10">
+      <div className="pointer-events-none absolute bottom-7 left-10 right-10 z-20">
         <div className="h-[2px] w-full overflow-hidden rounded-full bg-white/10">
           <motion.div
             initial={{ width: '18%' }}
             animate={{ width: `${progress}%` }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: isSeeking ? 0 : 0.45, ease: [0.22, 1, 0.36, 1] }}
             className="vie-progress-shimmer h-full rounded-full"
           />
         </div>

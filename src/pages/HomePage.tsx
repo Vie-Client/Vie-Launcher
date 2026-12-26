@@ -21,6 +21,7 @@ import type {
   HardwareInfo,
   InstanceConfig,
   LauncherSettings,
+  LiveTelemetry,
   MojangSkinState,
   NavPage,
   VieClientSession,
@@ -34,6 +35,8 @@ import {
   type WorldSceneId,
 } from '../components/home/MinecraftShaderBanner';
 import { VieMark } from '../components/heritage/VietnameseMotifs';
+import { InteractiveGlassCard } from '../components/ui/InteractiveGlass';
+import { soundEngine } from '../audio/soundEngine';
 import { RecentServersPanel } from '../components/servers/RecentServersPanel';
 import { SkinPreviewCanvas } from '../components/skins/SkinPreviewCanvas';
 import { useI18n } from '../i18n/I18nContext';
@@ -89,6 +92,7 @@ export function HomePage({
 }: HomePageProps) {
   const { t } = useI18n();
   const [accountSkin, setAccountSkin] = useState<MojangSkinState | null>(null);
+  const [telemetry, setTelemetry] = useState<LiveTelemetry | null>(null);
 
   useEffect(() => {
     if (!activeAccount) {
@@ -97,6 +101,25 @@ export function HomePage({
     }
     void window.vieLauncher.getActiveAccountSkin(activeAccount.id).then(setAccountSkin);
   }, [activeAccount?.id]);
+
+  useEffect(() => {
+    if (reduceMotion || isGameRunning) return;
+    let alive = true;
+    const poll = () => {
+      void window.vieLauncher
+        .sampleTelemetry()
+        .then((res) => {
+          if (alive && res?.ok) setTelemetry(res);
+        })
+        .catch(() => {});
+    };
+    poll();
+    const timer = window.setInterval(poll, 2600);
+    return () => {
+      alive = false;
+      window.clearInterval(timer);
+    };
+  }, [reduceMotion, isGameRunning]);
 
   const active = instances.find((i) => i.id === selectedInstanceId) ?? instances[0];
   const preset = active?.boostPreset ?? settings?.boost.preset ?? 'competitive';
@@ -107,6 +130,7 @@ export function HomePage({
     shortDesc: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
+    { id: 'turbo', label: t('turboMode'), shortDesc: t('modeTurboShort'), icon: Zap },
     { id: 'competitive', label: t('competitiveMode'), shortDesc: t('modeCompShort'), icon: Flame },
     { id: 'balanced', label: t('balancedMode'), shortDesc: t('modeBalShort'), icon: SlidersHorizontal },
     { id: 'low_end', label: t('lowEndMode'), shortDesc: t('modeLowShort'), icon: Feather },
@@ -153,7 +177,10 @@ export function HomePage({
             return (
               <button
                 key={opt.id}
-                onClick={() => onSelectScene(opt.id)}
+                onClick={() => {
+                  soundEngine.playClick();
+                  onSelectScene(opt.id);
+                }}
                 className={`inline-flex items-center gap-1.5 rounded-full py-0.5 pl-1 pr-2 text-[10px] font-medium transition-colors duration-150 ${
                   activeScene
                     ? 'bg-white/[0.22] text-white shadow-sm'
@@ -336,21 +363,21 @@ export function HomePage({
           initial={reduceMotion ? false : { opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.14, duration: 0.36, ease }}
-          className="relative z-10 flex flex-col items-center justify-between px-4 pb-4 pt-9 md:w-[32%]"
+          className="relative z-10 flex flex-col items-center justify-end gap-2 px-4 pb-4 pt-12 md:w-[32%]"
         >
-          <div className="flex flex-1 items-center justify-center">
+          <div className="flex flex-1 items-center justify-center pt-1">
             <div className="relative flex items-center justify-center">
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute bottom-2 h-5 w-28 rounded-full bg-black/60 blur-md"
+                className="pointer-events-none absolute bottom-1.5 h-4 w-24 rounded-full bg-black/60 blur-md"
               />
               <SkinPreviewCanvas
                 skinSrc={accountSkin?.activeSkinDataUrl ?? defaultSkinUrl}
                 variant={accountSkin?.variant ?? 'classic'}
                 showOuterLayer
                 animateWalk={!reduceMotion && !isGameRunning}
-                width={182}
-                height={208}
+                width={172}
+                height={186}
               />
             </div>
           </div>
@@ -403,13 +430,11 @@ export function HomePage({
           />
         </motion.div>
 
-        <motion.section
-          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.2, duration: 0.34, ease }}
+        <InteractiveGlassCard
+          reduceMotion={reduceMotion}
           className="panel flex flex-col justify-between rounded-xl p-4 lg:col-span-5"
         >
-          <div>
+          <div className="relative z-20">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Gauge className="h-4 w-4 text-jade" />
@@ -472,31 +497,36 @@ export function HomePage({
               </div>
             </div>
 
-            {/* 3 horizontal tactile Experience Mode cards */}
-            <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+            {/* 4 tactile Experience Mode pills (2x2 grid) */}
+            <div className="mt-2.5 grid grid-cols-2 gap-1.5">
               {presetOptions.map((opt) => {
                 const selected = preset === opt.id;
                 const Icon = opt.icon;
                 return (
                   <button
                     key={opt.id}
-                    onClick={() => onQuickPreset(opt.id)}
-                    className={`flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition-colors duration-150 ${
+                    onClick={() => {
+                      soundEngine.playToggle(true);
+                      onQuickPreset(opt.id);
+                    }}
+                    className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors duration-150 ${
                       selected
                         ? 'border-bronze/55 bg-[#201A14]/90 text-ink-primary'
                         : 'border-white/[0.06] bg-black/35 text-ink-secondary hover:border-white/[0.14] hover:bg-white/[0.04]'
                     }`}
                   >
                     <Icon
-                      className={`mb-1.5 h-3.5 w-3.5 ${
+                      className={`h-3.5 w-3.5 shrink-0 ${
                         selected ? 'text-bronze-bright' : 'text-ink-muted'
                       }`}
                     />
-                    <div className="w-full truncate text-[11px] font-semibold leading-tight text-ink-primary">
-                      {opt.label}
-                    </div>
-                    <div className="mt-0.5 w-full truncate text-[10px] text-ink-muted">
-                      {opt.shortDesc}
+                    <div className="min-w-0">
+                      <div className="truncate text-[11px] font-semibold leading-tight text-ink-primary">
+                        {opt.label}
+                      </div>
+                      <div className="truncate text-[9.5px] text-ink-muted">
+                        {opt.shortDesc}
+                      </div>
                     </div>
                   </button>
                 );
@@ -540,17 +570,29 @@ export function HomePage({
             </div>
           </div>
 
-          <div className="mt-3 space-y-2">
-            {(active || hw?.gpuName) && (
-              <div className="flex items-center gap-1.5 truncate px-0.5 text-[10.5px] text-ink-muted">
-                <Cpu className="h-3 w-3 shrink-0" />
-                <span className="truncate">
-                  {active ? `${Math.round(active.ramMb / 1024)} GB RAM` : ''}
-                  {active && hw?.gpuName ? ' · ' : ''}
-                  {hw?.gpuName ?? ''}
+          <div className="relative z-20 mt-3 space-y-2">
+            {/* Live mini hardware telemetry strip */}
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-black/35 px-2.5 py-1.5 text-[10.5px] text-ink-secondary">
+              <div className="flex min-w-0 items-center gap-1.5 truncate">
+                <Cpu className="h-3 w-3 shrink-0 text-jade" />
+                <span className="font-mono text-ink-primary">
+                  CPU {telemetry ? Math.round(telemetry.cpuLoadPct) : '--'}%
+                </span>
+                <span className="text-ink-muted">·</span>
+                <span className="font-mono text-ink-primary">
+                  {t('homeTelemetryRamFree')}{' '}
+                  {telemetry
+                    ? (telemetry.availRamMb / 1024).toFixed(1)
+                    : hw
+                      ? (hw.availRamMb / 1024).toFixed(1)
+                      : '--'}{' '}
+                  GB
                 </span>
               </div>
-            )}
+              <span className="shrink-0 rounded border border-bronze/30 bg-bronze-soft px-1.5 py-0.5 text-[9.5px] font-semibold text-bronze-bright">
+                {t('homeTelemetryEngine')}
+              </span>
+            </div>
 
             <motion.button
               whileHover={{ y: -1 }}
@@ -562,7 +604,7 @@ export function HomePage({
               <ArrowRight className="h-3.5 w-3.5 text-bronze transition-transform group-hover:translate-x-0.5" />
             </motion.button>
           </div>
-        </motion.section>
+        </InteractiveGlassCard>
       </div>
     </div>
   );

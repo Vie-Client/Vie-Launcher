@@ -243,6 +243,24 @@ class VieSoundEngine {
     }
   }
 
+  public playDragonIntroPhase(phase: 'coil' | 'impact' | 'reveal'): void {
+    if (this.theme === 'off' || this.volume <= 0.01) return;
+    if (phase === 'coil') {
+      this.playTone(110, 240, 0.85, 0.095, 'triangle', 0, 900);
+      this.playTone(165, 330, 0.78, 0.05, 'sine', 0.06, 1200);
+      this.playFilteredClick(0.28, 760, 0.9, 0.05);
+    } else if (phase === 'impact') {
+      this.playFilteredClick(0.06, 3400, 1.4, 0.22);
+      this.playFilteredClick(0.12, 1650, 1.1, 0.16);
+      this.playTone(95, 38, 0.34, 0.24, 'sine', 0, 420);
+      this.playTone(190, 52, 0.18, 0.11, 'triangle', 0, 900);
+    } else if (phase === 'reveal') {
+      this.playTone(440, 440, 0.75, 0.08, 'sine', 0, 3200);
+      this.playTone(659.25, 659.25, 0.72, 0.065, 'sine', 0.045, 3200);
+      this.playTone(880, 880, 0.82, 0.055, 'triangle', 0.09, 3200);
+    }
+  }
+
   public playToast(isError = false): void {
     if (this.theme === 'off') return;
     if (isError) {

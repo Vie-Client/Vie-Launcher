@@ -216,14 +216,22 @@ function createMainWindow(): void {
         fs.writeFileSync(path.join(captureDir, 'launching.png'), launchImg.toPNG());
         await mainWindow!.webContents.executeJavaScript('window.__viePreviewLaunch?.(false)');
 
-        // Capture startup VP9 intro splash mid-reveal
-        await mainWindow!.webContents.executeJavaScript('window.__vieShowSplash?.(true, false)');
-        await new Promise((r) => setTimeout(r, 2600));
-        const splashImg = await mainWindow!.webContents.capturePage();
-        fs.writeFileSync(path.join(captureDir, 'splash.png'), splashImg.toPNG());
-        await mainWindow!.webContents.executeJavaScript('window.__vieShowSplash?.(false)');
+        // Capture 4 deterministic 3D Vietnamese Dragon Shatter Splash keyframes
+        const splashFrames: Array<[string, number, number]> = [
+          ['splash-coil.png', 0.95, 360],
+          ['splash-tighten.png', 2.08, 280],
+          ['splash-shatter.png', 2.48, 280],
+          ['splash-reveal.png', 3.55, 320],
+        ];
+        for (const [fname, seekSec, waitMs] of splashFrames) {
+          await mainWindow!.webContents.executeJavaScript(`window.__vieShowSplash?.(true, false, ${seekSec})`);
+          await new Promise((r) => setTimeout(r, waitMs));
+          const sImg = await mainWindow!.webContents.capturePage();
+          fs.writeFileSync(path.join(captureDir, fname), sImg.toPNG());
+        }
+        await mainWindow!.webContents.executeJavaScript('window.__vieShowSplash?.(false, false, null)');
 
-        console.log(`[CAPTURE_OK] Saved ${pages.length + 5} screenshots to ${captureDir}`);
+        console.log(`[CAPTURE_OK] Saved ${pages.length + 5 + splashFrames.length} screenshots to ${captureDir}`);
         app.exit(0);
       } catch (err) {
         console.error('[CAPTURE_FAIL]', err);

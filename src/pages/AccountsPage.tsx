@@ -14,6 +14,7 @@ import {
   Plus,
   RefreshCw,
   ShieldCheck,
+  Shirt,
   Sparkles,
   Trash2,
   UserRound,
@@ -29,6 +30,8 @@ import type {
 import imgGui from '../assets/showcase/ui-liquid-glass.webp';
 import imgHud from '../assets/showcase/ui-hud.webp';
 import { VieMark } from '../components/heritage/VietnameseMotifs';
+import { InteractiveGlassCard, MagneticButton } from '../components/ui/InteractiveGlass';
+import { soundEngine } from '../audio/soundEngine';
 import { useI18n } from '../i18n/I18nContext';
 
 interface AccountsPageProps {
@@ -96,6 +99,9 @@ export function AccountsPage({
 
   const tier = vieSession?.license?.hasKey ? vieSession.license.tier : 'none';
   const canInstallToInstance = activeInstanceLoader === 'fabric';
+  const activeAccount = accounts.find((a) => a.active) ?? accounts[0] ?? null;
+  const activeExpired =
+    activeAccount?.tokenExpiresAt !== undefined && activeAccount.tokenExpiresAt < Date.now();
 
   const handleCopyToken = async (id: string) => {
     try {
@@ -267,59 +273,133 @@ export function AccountsPage({
             </div>
           )}
 
+          {/* Active Account & Session Health Strip */}
+          {activeAccount && (
+            <InteractiveGlassCard className="panel rounded-xl p-3.5">
+              <div className="relative z-20 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img
+                    src={activeAccount.avatarUrl}
+                    alt={activeAccount.username}
+                    className="h-10 w-10 rounded-lg border border-bronze/40 bg-well object-cover"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                        {t('accountsHealthTitle')}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                      <span className="truncate text-[13px] font-bold text-ink-primary">
+                        {activeAccount.username}
+                      </span>
+                      <span className="rounded bg-well px-1.5 py-0.5 text-[10px] font-medium text-ink-secondary">
+                        {TYPE_LABEL[activeAccount.type]}
+                      </span>
+                      <span
+                        className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                          activeExpired
+                            ? 'bg-crimson-soft text-[#FCA5A5]'
+                            : 'bg-jade-soft text-[#6EE7B7]'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${activeExpired ? 'bg-crimson' : 'bg-jade'}`}
+                        />
+                        {activeExpired ? t('accountsHealthExpired') : t('accountsHealthReady')}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    onClick={() => {
+                      void navigator.clipboard.writeText(activeAccount.uuid);
+                      soundEngine.playClick();
+                      onNotify(t('accountsUuidCopied'));
+                    }}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-well px-2.5 text-[11px] text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>{t('accountsCopyUuid')}</span>
+                  </button>
+                  {onNavigate && (
+                    <button
+                      onClick={() => {
+                        soundEngine.playClick();
+                        onNavigate('skins');
+                      }}
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-bronze/40 bg-bronze-soft px-2.5 text-[11px] font-semibold text-bronze-bright transition-colors hover:bg-bronze/25"
+                    >
+                      <Shirt className="h-3 w-3" />
+                      <span>{t('accountsJumpSkin')}</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+            </InteractiveGlassCard>
+          )}
+
           {/* Quick Add Methods */}
-          <div className="panel rounded-xl p-4">
-            <div className="mb-2.5 text-[12px] font-semibold text-ink-primary">
-              {t('accountsQuickAddTitle')}
+          <InteractiveGlassCard className="panel rounded-xl p-4">
+            <div className="relative z-20">
+              <div className="mb-2.5 text-[12px] font-semibold text-ink-primary">
+                {t('accountsQuickAddTitle')}
+              </div>
+              <div className="grid grid-cols-3 gap-2">
+                {(
+                  [
+                    { label: 'Microsoft', desc: 'OAuth', icon: ShieldCheck },
+                    { label: 'Session Token', desc: 'Alting', icon: KeyRound },
+                    { label: 'Offline', desc: 'Cracked', icon: UserRound },
+                  ] as const
+                ).map(({ label, desc, icon: Icon }) => (
+                  <button
+                    key={label}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onOpenAdd();
+                    }}
+                    className="flex flex-col items-start rounded-lg border border-white/[0.06] bg-black/35 px-3 py-2.5 text-left transition-colors hover:border-bronze/45 hover:bg-white/[0.04]"
+                  >
+                    <Icon className="mb-1.5 h-4 w-4 text-bronze" />
+                    <div className="text-[12px] font-semibold text-ink-primary">{label}</div>
+                    <div className="text-[10.5px] text-ink-muted">{desc}</div>
+                  </button>
+                ))}
+              </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              {(
-                [
-                  { label: 'Microsoft', desc: 'OAuth', icon: ShieldCheck },
-                  { label: 'Session Token', desc: 'Alting', icon: KeyRound },
-                  { label: 'Offline', desc: 'Cracked', icon: UserRound },
-                ] as const
-              ).map(({ label, desc, icon: Icon }) => (
-                <button
-                  key={label}
-                  onClick={onOpenAdd}
-                  className="flex flex-col items-start rounded-lg border border-white/[0.06] bg-black/35 px-3 py-2.5 text-left transition-colors hover:border-bronze/45 hover:bg-white/[0.04]"
-                >
-                  <Icon className="mb-1.5 h-4 w-4 text-bronze" />
-                  <div className="text-[12px] font-semibold text-ink-primary">{label}</div>
-                  <div className="text-[10.5px] text-ink-muted">{desc}</div>
-                </button>
-              ))}
-            </div>
-          </div>
+          </InteractiveGlassCard>
 
           {/* See Vie Client in action card */}
           {onNavigate && (
-            <div className="panel overflow-hidden rounded-xl p-3.5">
-              <div className="grid grid-cols-2 gap-2">
-                <div className="relative h-20 overflow-hidden rounded-lg border border-white/[0.06]">
-                  <img src={imgGui} alt="Liquid Glass GUI" className="h-full w-full object-cover" />
-                </div>
-                <div className="relative h-20 overflow-hidden rounded-lg border border-white/[0.06]">
-                  <img src={imgHud} alt="Custom HUD" className="h-full w-full object-cover" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="truncate text-[12.5px] font-semibold text-ink-primary">
-                    {t('accountsExploreTitle')}
+            <InteractiveGlassCard className="panel overflow-hidden rounded-xl p-3.5">
+              <div className="relative z-20">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="relative h-20 overflow-hidden rounded-lg border border-white/[0.06]">
+                    <img src={imgGui} alt="Liquid Glass GUI" className="h-full w-full object-cover" />
                   </div>
-                  <p className="truncate text-[11px] text-ink-muted">{t('accountsExploreDesc')}</p>
+                  <div className="relative h-20 overflow-hidden rounded-lg border border-white/[0.06]">
+                    <img src={imgHud} alt="Custom HUD" className="h-full w-full object-cover" />
+                  </div>
                 </div>
-                <button
-                  onClick={() => onNavigate('vie')}
-                  className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-bronze/40 bg-bronze-soft px-2.5 text-[11px] font-semibold text-bronze-bright transition-colors hover:bg-bronze/25"
-                >
-                  <span>{t('vieShowcaseExploreBtn')}</span>
-                  <ArrowRight className="h-3 w-3" />
-                </button>
+                <div className="mt-3 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate text-[12.5px] font-semibold text-ink-primary">
+                      {t('accountsExploreTitle')}
+                    </div>
+                    <p className="truncate text-[11px] text-ink-muted">{t('accountsExploreDesc')}</p>
+                  </div>
+                  <button
+                    onClick={() => onNavigate('vie')}
+                    className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-bronze/40 bg-bronze-soft px-2.5 text-[11px] font-semibold text-bronze-bright transition-colors hover:bg-bronze/25"
+                  >
+                    <span>{t('vieShowcaseExploreBtn')}</span>
+                    <ArrowRight className="h-3 w-3" />
+                  </button>
+                </div>
               </div>
-            </div>
+            </InteractiveGlassCard>
           )}
 
           <div className="flex items-center gap-2 text-[11px] text-ink-muted">
@@ -329,7 +409,7 @@ export function AccountsPage({
         </div>
 
         {/* Collector-grade obsidian-bronze Vie Client & Discord Pass */}
-        <section className="panel-vie-pass relative flex flex-col justify-between overflow-hidden rounded-xl p-5 lg:col-span-5">
+        <InteractiveGlassCard className="panel-vie-pass relative flex flex-col justify-between overflow-hidden rounded-xl p-5 lg:col-span-5">
           <div className="pointer-events-none absolute -right-6 -top-5 opacity-[0.07]">
             <VieMark size={132} />
           </div>
@@ -471,25 +551,28 @@ export function AccountsPage({
 
           <div className="relative z-10 mt-5 space-y-2">
             {!vieSession?.authenticated ? (
-              <button
+              <MagneticButton
+                soundType="boost"
                 onClick={onLoginDiscord}
                 disabled={vieBusy}
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-bronze/50 bg-bronze-soft px-4 text-[12.5px] font-semibold text-bronze-bright transition-colors hover:bg-bronze/25 disabled:opacity-50"
               >
                 <ShieldCheck className="h-4 w-4" />
                 <span>{t('vieLoginDiscord')}</span>
-              </button>
+              </MagneticButton>
             ) : !vieSession.license?.hasKey ? (
-              <button
+              <MagneticButton
+                soundType="boost"
                 onClick={onClaimVieFree}
                 disabled={vieBusy}
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-jade/45 bg-jade-soft px-4 text-[12.5px] font-semibold text-[#6EE7B7] transition-colors hover:bg-jade/25 disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" />
                 <span>{t('vieClaimFree')}</span>
-              </button>
+              </MagneticButton>
             ) : (
-              <button
+              <MagneticButton
+                soundType="boost"
                 onClick={onInstallVieClient}
                 disabled={vieBusy || !canInstallToInstance}
                 className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-crimson px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-crimson-hover disabled:opacity-45"
@@ -498,7 +581,7 @@ export function AccountsPage({
                 <span>
                   {vieInstalled?.installed ? t('vieReinstallClient') : t('vieInstallClient')}
                 </span>
-              </button>
+              </MagneticButton>
             )}
 
             <button
@@ -509,7 +592,7 @@ export function AccountsPage({
               <span>{t('openWebsiteBtn')}</span>
             </button>
           </div>
-        </section>
+        </InteractiveGlassCard>
       </div>
     </div>
   );

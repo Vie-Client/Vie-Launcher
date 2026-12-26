@@ -3,6 +3,8 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Check, ChevronUp, Gauge, Play, Plus, Square } from 'lucide-react';
 import type { InstanceConfig, LaunchProgress, LauncherSettings } from '@shared/types';
 import { VieMark, LotusSpinner } from '../heritage/VietnameseMotifs';
+import { MagneticButton } from '../ui/InteractiveGlass';
+import { soundEngine } from '../../audio/soundEngine';
 import { useI18n } from '../../i18n/I18nContext';
 
 interface LaunchDockProps {
@@ -53,18 +55,26 @@ export function LaunchDock({
   const isRunning = runningInstanceId !== null;
   const preset = active?.boostPreset ?? settings?.boost.preset ?? 'competitive';
   const presetLabel =
-    preset === 'competitive'
-      ? t('competitiveMode')
-      : preset === 'balanced'
-        ? t('balancedMode')
-        : t('lowEndMode');
+    preset === 'turbo'
+      ? t('turboMode')
+      : preset === 'competitive'
+        ? t('competitiveMode')
+        : preset === 'balanced'
+          ? t('balancedMode')
+          : t('lowEndMode');
 
   return (
     <footer className="relative z-30 flex h-[64px] shrink-0 items-center justify-between gap-4 border-t border-white/[0.06] bg-[#0B0B10]/86 px-5 backdrop-blur-xl">
+      {isBusy && (
+        <div className="vie-progress-shimmer pointer-events-none absolute inset-x-0 top-0 h-[2px]" />
+      )}
       {/* Left: Active Instance upward switcher */}
       <div ref={popRef} className="relative min-w-0">
         <button
-          onClick={() => setOpen((v) => !v)}
+          onClick={() => {
+            soundEngine.playClick();
+            setOpen((v) => !v);
+          }}
           className="flex h-11 items-center gap-3 rounded-lg border border-[#23232D] bg-[#141419] px-2.5 pr-3 text-left transition-colors hover:border-[#343442] hover:bg-[#191920]"
         >
           <VieMark size={26} />
@@ -155,7 +165,10 @@ export function LaunchDock({
           <div className="truncate text-xs text-[#F87171]">{launchProgress.message}</div>
         ) : (
           <button
-            onClick={onOpenBoost}
+            onClick={() => {
+              soundEngine.playClick();
+              onOpenBoost();
+            }}
             className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-ink-secondary transition-colors hover:bg-surface hover:text-ink-primary"
           >
             <Gauge className="h-3.5 w-3.5 text-jade" />
@@ -170,7 +183,10 @@ export function LaunchDock({
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.96 }}
-            onClick={onStop}
+            onClick={() => {
+              soundEngine.playClick();
+              onStop();
+            }}
             className="inline-flex h-10 items-center gap-2 rounded-lg border border-crimson/50 bg-crimson-soft px-6 text-[13px] font-semibold text-[#FCA5A5] transition-colors hover:bg-crimson hover:text-white"
           >
             <span className="vie-status-ping h-2 w-2 rounded-full bg-jade text-jade" />
@@ -178,10 +194,9 @@ export function LaunchDock({
             <span>{t('stopGame')}</span>
           </motion.button>
         ) : (
-          <motion.button
-            whileHover={{ scale: 1.025 }}
-            whileTap={{ scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 480, damping: 28 }}
+          <MagneticButton
+            soundType="launch"
+            reduceMotion={Boolean(settings?.reduceMotion)}
             onClick={onPlay}
             disabled={isBusy}
             className="vie-cta-sheen inline-flex h-10 items-center gap-2 rounded-lg bg-[#DC2626] px-7 text-[13px] font-bold text-white shadow-[0_6px_22px_-8px_rgba(220,38,38,0.65),inset_0_1px_0_rgba(255,255,255,0.24)] transition-colors hover:bg-[#E53232] disabled:opacity-65"
@@ -194,7 +209,7 @@ export function LaunchDock({
             <span>
               {isBusy ? `${t('launching')} ${launchProgress?.percent ?? 0}%` : t('playNow')}
             </span>
-          </motion.button>
+          </MagneticButton>
         )}
       </div>
     </footer>

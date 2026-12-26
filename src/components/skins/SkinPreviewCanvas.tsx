@@ -2,11 +2,16 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import type { SkinVariant } from '@shared/types';
 
+export type SkinStagePose = 'walk' | 'idle' | 'swing';
+export type SkinStageLighting = 'studio' | 'sunset' | 'midnight';
+
 interface SkinPreviewCanvasProps {
   skinSrc?: string;
   variant: SkinVariant;
   showOuterLayer: boolean;
   animateWalk: boolean;
+  pose?: SkinStagePose;
+  lighting?: SkinStageLighting;
   width?: number;
   height?: number;
 }
@@ -63,6 +68,8 @@ export function SkinPreviewCanvas({
   variant,
   showOuterLayer,
   animateWalk,
+  pose = 'walk',
+  lighting = 'studio',
   width = 280,
   height = 360,
 }: SkinPreviewCanvasProps) {
@@ -73,12 +80,20 @@ export function SkinPreviewCanvas({
 
   const animateRef = useRef(animateWalk);
   const outerRef = useRef(showOuterLayer);
+  const poseRef = useRef<SkinStagePose>(pose);
+  const lightingRef = useRef<SkinStageLighting>(lighting);
   useEffect(() => {
     animateRef.current = animateWalk;
   }, [animateWalk]);
   useEffect(() => {
     outerRef.current = showOuterLayer;
   }, [showOuterLayer]);
+  useEffect(() => {
+    poseRef.current = pose;
+  }, [pose]);
+  useEffect(() => {
+    lightingRef.current = lighting;
+  }, [lighting]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -108,7 +123,8 @@ export function SkinPreviewCanvas({
     camera.lookAt(0, -1, 0);
 
     // Balanced studio lighting preserving crisp skin colors
-    scene.add(new THREE.AmbientLight(0xffffff, 1.08));
+    const ambientLight = new THREE.AmbientLight(0xffffff, 1.08);
+    scene.add(ambientLight);
     const keyLight = new THREE.DirectionalLight(0xfff4e8, 0.92);
     keyLight.position.set(18, 28, 34);
     scene.add(keyLight);
@@ -267,16 +283,66 @@ export function SkinPreviewCanvas({
         }
       }
 
+      // Dynamic studio lighting mood
+      const lt = lightingRef.current;
+      if (lt === 'sunset') {
+        ambientLight.intensity = 0.88;
+        keyLight.color.setHex(0xffd2a0);
+        keyLight.intensity = 1.25;
+        rimLight.color.setHex(0xe06666);
+        rimLight.intensity = 0.68;
+      } else if (lt === 'midnight') {
+        ambientLight.intensity = 0.78;
+        keyLight.color.setHex(0xb9d3ff);
+        keyLight.intensity = 1.1;
+        rimLight.color.setHex(0xd4a94e);
+        rimLight.intensity = 0.72;
+      } else {
+        ambientLight.intensity = 1.08;
+        keyLight.color.setHex(0xfff4e8);
+        keyLight.intensity = 0.92;
+        rimLight.color.setHex(0xb8cfff);
+        rimLight.intensity = 0.42;
+      }
+
       root.rotation.y = yawRef.current;
-      root.rotation.x = 0.06;
-      const swing = animateRef.current ? Math.sin(t * 2.8) * 0.34 : 0;
-      const breath = animateRef.current ? Math.sin(t * 1.6) * 0.25 : 0;
-      root.position.y = breath;
-      rig.headPivot.rotation.x = animateRef.current ? Math.sin(t * 1.4) * 0.04 : 0;
-      rig.rArm.rotation.x = swing;
-      rig.lArm.rotation.x = -swing;
-      rig.rLeg.rotation.x = -swing * 0.85;
-      rig.lLeg.rotation.x = swing * 0.85;
+      const p = poseRef.current;
+      if (!animateRef.current) {
+        root.rotation.x = 0.06;
+        root.position.y = 0;
+        rig.headPivot.rotation.set(0, 0, 0);
+        rig.rArm.rotation.x = 0;
+        rig.lArm.rotation.x = 0;
+        rig.rLeg.rotation.x = 0;
+        rig.lLeg.rotation.x = 0;
+      } else if (p === 'idle') {
+        root.rotation.x = 0.04;
+        root.position.y = Math.sin(t * 1.9) * 0.28;
+        rig.headPivot.rotation.set(Math.sin(t * 1.2) * 0.05, Math.sin(t * 0.8) * 0.14, 0);
+        rig.rArm.rotation.x = Math.sin(t * 1.6) * 0.05;
+        rig.lArm.rotation.x = -Math.sin(t * 1.6) * 0.05;
+        rig.rLeg.rotation.x = 0;
+        rig.lLeg.rotation.x = 0;
+      } else if (p === 'swing') {
+        const cycle = (t * 2.1) % 1;
+        const hit = Math.sin(Math.pow(cycle, 0.55) * Math.PI);
+        root.rotation.x = 0.1 + hit * 0.08;
+        root.position.y = Math.sin(t * 2.2) * 0.16;
+        rig.headPivot.rotation.set(-0.04, 0.12 - hit * 0.18, 0);
+        rig.rArm.rotation.x = -0.35 - hit * 1.65;
+        rig.lArm.rotation.x = 0.22 + hit * 0.25;
+        rig.rLeg.rotation.x = -0.18;
+        rig.lLeg.rotation.x = 0.18;
+      } else {
+        root.rotation.x = 0.06;
+        const swing = Math.sin(t * 2.8) * 0.34;
+        root.position.y = Math.sin(t * 1.6) * 0.25;
+        rig.headPivot.rotation.set(Math.sin(t * 1.4) * 0.04, 0, 0);
+        rig.rArm.rotation.x = swing;
+        rig.lArm.rotation.x = -swing;
+        rig.rLeg.rotation.x = -swing * 0.85;
+        rig.lLeg.rotation.x = swing * 0.85;
+      }
 
       const showOut = outerRef.current;
       for (const m of outerMeshes) m.visible = showOut;

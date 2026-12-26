@@ -68,6 +68,7 @@ export function App() {
     return !(window as unknown as { __vieCaptureMode?: boolean }).__vieCaptureMode;
   });
   const [splashForceDragon, setSplashForceDragon] = useState(false);
+  const [splashSeekSec, setSplashSeekSec] = useState<number | null>(null);
   const [launchOverlayMinimized, setLaunchOverlayMinimized] = useState(false);
   const [previewLaunchOverlay, setPreviewLaunchOverlay] = useState(false);
   const [sceneId, setSceneId] = useState<WorldSceneId>(() => {
@@ -128,14 +129,15 @@ export function App() {
     // Allow automated visual capture script to switch pages and preview overlays cleanly
     const win = window as unknown as {
       __vieSetPage?: (p: NavPage) => void;
-      __vieShowSplash?: (show: boolean, dragon?: boolean) => void;
+      __vieShowSplash?: (show: boolean, dragon?: boolean, seekSec?: number | null) => void;
       __viePreviewLaunch?: (show: boolean) => void;
       __viePreviewModal?: (m: 'edit' | 'create' | 'account' | null) => void;
       __vieOpenCommandPalette?: (show: boolean) => void;
     };
     win.__vieSetPage = setActivePage;
-    win.__vieShowSplash = (show: boolean, dragon = false) => {
+    win.__vieShowSplash = (show: boolean, dragon = false, seekSec: number | null = null) => {
       setSplashForceDragon(dragon);
+      setSplashSeekSec(seekSec ?? null);
       setShowSplash(show);
     };
     win.__viePreviewLaunch = (show: boolean) => setPreviewLaunchOverlay(show);
@@ -563,6 +565,8 @@ export function App() {
                     <InstancesPage
                       instances={instances}
                       selectedInstanceId={selectedInstanceId}
+                      hw={hw}
+                      reduceMotion={reduceMotion}
                       onSelect={setSelectedInstanceId}
                       onQuickCreateTemplate={(tpl) => void handleQuickCreateTemplate(tpl)}
                       onLaunch={(id) => {
@@ -815,7 +819,11 @@ export function App() {
               appReady={appReady}
               reduceMotion={reduceMotion}
               forceDragonMode={splashForceDragon}
-              onDone={() => setShowSplash(false)}
+              seekTimeSec={splashSeekSec}
+              onDone={() => {
+                setSplashSeekSec(null);
+                setShowSplash(false);
+              }}
             />
           )}
         </AnimatePresence>
