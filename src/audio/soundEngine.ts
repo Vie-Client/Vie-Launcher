@@ -243,21 +243,20 @@ class VieSoundEngine {
     }
   }
 
-  public playDragonIntroPhase(phase: 'coil' | 'impact' | 'reveal'): void {
+  public playDragonIntroPhase(phase: 'ascend' | 'stop' | 'orbit' | 'coil' | 'impact' | 'reveal'): void {
     if (this.theme === 'off' || this.volume <= 0.01) return;
-    if (phase === 'coil') {
-      this.playTone(92, 185, 1.45, 0.085, 'triangle', 0, 720);
-      this.playTone(138, 276, 1.35, 0.048, 'sine', 0.12, 980);
-      this.playFilteredClick(0.38, 620, 0.85, 0.045);
-    } else if (phase === 'impact') {
-      this.playTone(88, 34, 0.48, 0.24, 'sine', 0, 380);
-      this.playTone(176, 48, 0.26, 0.12, 'triangle', 0, 820);
-      this.playFilteredClick(0.08, 3800, 1.6, 0.20);
-      this.playFilteredClick(0.16, 2100, 1.2, 0.15);
-    } else if (phase === 'reveal') {
-      this.playTone(392, 392, 0.92, 0.075, 'sine', 0, 2800);
-      this.playTone(587.33, 587.33, 0.88, 0.06, 'sine', 0.065, 2900);
-      this.playTone(783.99, 783.99, 0.96, 0.05, 'triangle', 0.13, 3000);
+    if (phase === 'ascend' || phase === 'coil') {
+      this.playTone(88, 220, 2.2, 0.08, 'triangle', 0, 680);
+      this.playTone(132, 330, 1.9, 0.045, 'sine', 0.25, 920);
+      this.playFilteredClick(0.55, 680, 0.85, 0.048);
+    } else if (phase === 'stop' || phase === 'impact') {
+      this.playFilteredClick(0.22, 1450, 1.1, 0.11);
+      this.playTone(196, 98, 0.42, 0.14, 'sine', 0, 560);
+      this.playTone(392, 392, 1.15, 0.075, 'sine', 0.08, 2600);
+      this.playTone(587.33, 587.33, 1.05, 0.055, 'triangle', 0.14, 2800);
+    } else if (phase === 'orbit' || phase === 'reveal') {
+      this.playTone(523.25, 523.25, 0.78, 0.055, 'sine', 0, 3200);
+      this.playTone(783.99, 783.99, 0.88, 0.042, 'sine', 0.09, 3400);
     }
   }
 

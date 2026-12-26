@@ -16,22 +16,16 @@ interface DragonIntro3DProps {
   onWebGlError: () => void;
 }
 
-interface ShardItem {
-  mesh: THREE.Mesh;
-  basePos: THREE.Vector3;
-  baseRot: THREE.Euler;
-  vel: THREE.Vector3;
-  spin: THREE.Vector3;
-}
-
 interface WaveUniforms {
   uTime: { value: number };
   uAmp: { value: number };
 }
 
-const TOTAL_DURATION = 7.0;
-const IMPACT_TIME = 4.15;
-const REVEAL_START = 4.95;
+const TOTAL_DURATION = 8.8;
+const ASCEND_END = 5.0;
+const STOP_END = 6.1;
+const TOP_Y = 16.0;
+const LOGO_Y = TOP_Y + 0.55;
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -51,28 +45,9 @@ function easeInOutCubic(t: number): number {
   return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 }
 
-function easeInCubic(t: number): number {
-  const x = clamp(t, 0, 1);
-  return x * x * x;
-}
-
 function seededRand(seed: number): number {
   const s = Math.sin(seed * 127.1 + 311.7) * 43758.5453123;
   return s - Math.floor(s);
-}
-
-/**
- * Smooth piecewise bullet-time curve so the shatter reads cinematically:
- * - 0.00..0.14s: fast explosive crack open
- * - 0.14..0.82s: slow-motion 0.24x hang so studio reflections & cast shadows shine
- * - 0.82..1.55s: clean sweeping acceleration off-screen
- */
-function bulletTimeMap(dt: number): number {
-  if (dt <= 0) return 0;
-  if (dt <= 0.14) return dt * 1.45;
-  if (dt <= 0.82) return 0.14 * 1.45 + (dt - 0.14) * 0.28;
-  const extra = dt - 0.82;
-  return 0.14 * 1.45 + 0.68 * 0.28 + extra * 1.55 + extra * extra * 2.2;
 }
 
 function attachSpineWaveShader(mat: THREE.MeshPhysicalMaterial, uniforms: WaveUniforms): void {
@@ -89,107 +64,27 @@ function attachSpineWaveShader(mat: THREE.MeshPhysicalMaterial, uniforms: WaveUn
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-         // Keep sculpted head (x > +0.9) crisp, gently flex body/tail
+         // Keep sculpted head (x > +0.9) crisp, undulate torso/tail smoothly
          float tailFactor = smoothstep(0.95, -1.45, transformed.x);
-         float wave = sin(transformed.x * 2.1 - uTime * 3.6) * uAmp * tailFactor;
+         float wave = sin(transformed.x * 2.2 - uTime * 4.0) * uAmp * tailFactor;
          transformed.z += wave;
-         transformed.y += cos(transformed.x * 1.6 - uTime * 2.8) * (uAmp * 0.42) * tailFactor;`,
+         transformed.y += cos(transformed.x * 1.65 - uTime * 3.1) * (uAmp * 0.44) * tailFactor;`,
       );
   };
-  mat.customProgramCacheKey = () => `vie-dragon-flex-${mat.uuid}`;
-}
-
-function buildCrystallineShards(
-  obsidianFaceMat: THREE.MeshPhysicalMaterial,
-  fractureEdgeMat: THREE.MeshStandardMaterial,
-  disposables: Array<{ dispose: () => void }>,
-): ShardItem[] {
-  const shards: ShardItem[] = [];
-  // 3 concentric irregular Voronoi-style rings (8 + 18 + 30 = 56 angular glass-obsidian shards)
-  const rings = [
-    { r0: 0.0, r1: 0.46, count: 8 },
-    { r0: 0.44, r1: 0.88, count: 18 },
-    { r0: 0.86, r1: 1.32, count: 30 },
-  ];
-
-  let idx = 0;
-  for (const ring of rings) {
-    const step = (Math.PI * 2) / ring.count;
-    for (let k = 0; k < ring.count; k++) {
-      const seed = idx * 23.17 + 7.3;
-      const a0 = k * step + (seededRand(seed) - 0.5) * step * 0.24;
-      const a1 = (k + 1) * step + (seededRand(seed + 1.3) - 0.5) * step * 0.24;
-      const am = (a0 + a1) * 0.5;
-      const rIn = Math.max(0.015, ring.r0 + (seededRand(seed + 2.1) - 0.5) * 0.07);
-      const rOut = ring.r1 + (seededRand(seed + 3.4) - 0.5) * 0.09;
-      const rMid = (rIn + rOut) * 0.5;
-      const cx = Math.cos(am) * rMid;
-      const cy = Math.sin(am) * rMid;
-
-      const shape = new THREE.Shape();
-      if (ring.r0 === 0) {
-        shape.moveTo(-cx, -cy);
-        shape.lineTo(Math.cos(a0) * rOut - cx, Math.sin(a0) * rOut - cy);
-        shape.lineTo(Math.cos(am + 0.04) * (rOut + 0.06) - cx, Math.sin(am + 0.04) * (rOut + 0.06) - cy);
-        shape.lineTo(Math.cos(a1) * rOut - cx, Math.sin(a1) * rOut - cy);
-        shape.closePath();
-      } else {
-        shape.moveTo(Math.cos(a0) * rIn - cx, Math.sin(a0) * rIn - cy);
-        shape.lineTo(Math.cos(a0 + (a1 - a0) * 0.3) * rOut - cx, Math.sin(a0 + (a1 - a0) * 0.3) * rOut - cy);
-        shape.lineTo(Math.cos(a1) * (rOut + (seededRand(seed + 4.9) - 0.5) * 0.08) - cx, Math.sin(a1) * (rOut + (seededRand(seed + 4.9) - 0.5) * 0.08) - cy);
-        shape.lineTo(Math.cos(a1) * rIn - cx, Math.sin(a1) * rIn - cy);
-        shape.closePath();
-      }
-
-      const geo = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.14,
-        bevelEnabled: true,
-        bevelThickness: 0.015,
-        bevelSize: 0.012,
-        bevelSegments: 1,
-      });
-      geo.center();
-      disposables.push(geo);
-
-      const mesh = new THREE.Mesh(geo, [obsidianFaceMat, fractureEdgeMat]);
-      const basePos = new THREE.Vector3(cx, cy + 0.12, (seededRand(seed + 5.7) - 0.5) * 0.05);
-      const baseRot = new THREE.Euler(0, 0, 0);
-      mesh.position.copy(basePos);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-
-      const mag = lerp(2.8, 6.2, seededRand(seed + 6.9));
-      const vel = new THREE.Vector3(
-        Math.cos(am) * mag + (seededRand(seed + 7.8) - 0.5) * 1.1,
-        Math.sin(am) * mag + 1.1 + seededRand(seed + 8.6) * 1.4,
-        (seededRand(seed + 9.4) - 0.32) * 4.4,
-      );
-      const spin = new THREE.Vector3(
-        (seededRand(seed + 10.2) - 0.5) * 7.2,
-        (seededRand(seed + 11.1) - 0.5) * 7.2,
-        (seededRand(seed + 12.0) - 0.5) * 7.2,
-      );
-
-      shards.push({ mesh, basePos, baseRot, vel, spin });
-      idx++;
-    }
-  }
-  return shards;
+  mat.customProgramCacheKey = () => `vie-single-dragon-flex-${mat.uuid}`;
 }
 
 export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: DragonIntro3DProps) {
-  const containerRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const revealWrapRef = useRef<HTMLDivElement | null>(null);
+  const titleWrapRef = useRef<HTMLDivElement | null>(null);
   const completeRef = useRef(onComplete);
   const errorRef = useRef(onWebGlError);
   completeRef.current = onComplete;
   errorRef.current = onWebGlError;
 
   const [loaded, setLoaded] = useState(false);
-  const [revealState, setRevealState] = useState<{ opacity: number; scale: number; sheen: number }>({
+  const [titleState, setTitleState] = useState<{ opacity: number; sheen: number }>({
     opacity: 0,
-    scale: 0.94,
     sheen: 0,
   });
 
@@ -219,49 +114,37 @@ export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(initW, initH);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.96;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.setClearColor(0x040407, 1);
+    renderer.setClearColor(0x040509, 1);
 
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
     const disposables: Array<{ dispose: () => void }> = [];
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x040407);
-    scene.fog = new THREE.Fog(0x040407, 11, 24);
+    scene.background = new THREE.Color(0x040509);
+    scene.fog = new THREE.Fog(0x040509, 14, 34);
 
-    // Subtle moody museum reflections via RoomEnvironment (never washes out dark lacquer)
+    // Subtle museum studio reflections so lacquer scales gleam sharply against night sky
     const pmrem = new THREE.PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     const envTarget = pmrem.fromScene(roomEnv, 0.06);
     scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.32;
+    scene.environmentIntensity = 0.36;
     roomEnv.dispose();
     pmrem.dispose();
     disposables.push(envTarget);
 
-    const camera = new THREE.PerspectiveCamera(40, initW / initH, 0.1, 60);
-    camera.position.set(0, 1.35, 10.6);
-    camera.lookAt(0, 0.12, 0);
+    const camera = new THREE.PerspectiveCamera(42, initW / initH, 0.1, 80);
 
-    // Ultra-selective subtle HDR bloom (threshold 1.42 so ZERO haze on gold/red/floor)
+    // Ultra-selective HDR bloom (zero haze/AI slop)
     let composer: EffectComposer | null = null;
     try {
       composer = new EffectComposer(renderer);
-      const renderPass = new RenderPass(scene, camera);
-      const bloomPass = new UnrealBloomPass(
-        new THREE.Vector2(initW, initH),
-        0.16,
-        0.22,
-        1.42,
-      );
-      const outputPass = new OutputPass();
-      composer.addPass(renderPass);
-      composer.addPass(bloomPass);
-      composer.addPass(outputPass);
+      composer.addPass(new RenderPass(scene, camera));
+      composer.addPass(new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.15, 0.22, 1.42));
+      composer.addPass(new OutputPass());
     } catch {
       composer = null;
     }
@@ -278,311 +161,242 @@ export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: 
       renderer.render(scene, camera);
     };
 
-    // Deep matte volcanic basalt studio floor (zero grey glare, pure crisp shadows)
-    const floorGeo = new THREE.CircleGeometry(24, 64);
-    const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x060609,
-      roughness: 0.88,
-      metalness: 0.06,
-    });
-    disposables.push(floorGeo, floorMat);
-    const floor = new THREE.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -1.95;
-    floor.receiveShadow = true;
-    scene.add(floor);
+    // Sky lighting rig that climbs with the dragon
+    const keyLight = new THREE.DirectionalLight(0xffe9ce, 2.55);
+    const rimLight = new THREE.DirectionalLight(0xe5b85c, 2.15);
+    const underFill = new THREE.DirectionalLight(0x2d3f60, 0.55);
+    scene.add(keyLight, rimLight, underFill);
 
-    // Moody directional museum lighting rig
-    const keySpot = new THREE.SpotLight(0xffe8cc, 46, 30, Math.PI / 4.4, 0.65, 1.35);
-    keySpot.position.set(5.2, 8.8, 6.8);
-    keySpot.castShadow = true;
-    keySpot.shadow.mapSize.set(2048, 2048);
-    keySpot.shadow.bias = -0.00035;
-    keySpot.shadow.normalBias = 0.025;
-    scene.add(keySpot);
-
-    const rimLight = new THREE.DirectionalLight(0xe5b85c, 1.65);
-    rimLight.position.set(-7.5, 4.5, -5.5);
-    scene.add(rimLight);
-
-    const fillLight = new THREE.DirectionalLight(0x3a4a68, 0.22);
-    fillLight.position.set(0, 3.0, -9.0);
-    scene.add(fillLight);
-
-    const impactLight = new THREE.PointLight(0xe89b38, 0, 12, 1.9);
-    impactLight.position.set(0, 0.2, 0.8);
-    scene.add(impactLight);
-
-    // Deep imperial museum PBR materials (zero salmon/plastic washout)
-    const waveUniformsA: WaveUniforms = { uTime: { value: 0 }, uAmp: { value: 0.14 } };
-    const waveUniformsB: WaveUniforms = { uTime: { value: 1.57 }, uAmp: { value: 0.14 } };
-
-    const crimsonLacquerMat = new THREE.MeshPhysicalMaterial({
-      color: 0x6e080c,
-      roughness: 0.30,
-      metalness: 0.42,
-      clearcoat: 0.58,
-      clearcoatRoughness: 0.22,
-    });
-    attachSpineWaveShader(crimsonLacquerMat, waveUniformsA);
-
-    const antiqueGoldMat = new THREE.MeshPhysicalMaterial({
-      color: 0x9c7426,
-      roughness: 0.28,
-      metalness: 0.90,
-      clearcoat: 0.32,
-      clearcoatRoughness: 0.24,
-    });
-    attachSpineWaveShader(antiqueGoldMat, waveUniformsB);
-
-    const obsidianSealMat = new THREE.MeshPhysicalMaterial({
-      color: 0x09090d,
-      roughness: 0.22,
-      metalness: 0.62,
-      clearcoat: 0.65,
-      clearcoatRoughness: 0.18,
-    });
-    const bronzeInlayMat = new THREE.MeshStandardMaterial({
-      color: 0xc99c3e,
-      roughness: 0.26,
-      metalness: 0.92,
-      emissive: 0x9c5e12,
-      emissiveIntensity: 0.12,
-    });
-    const fractureEdgeMat = new THREE.MeshStandardMaterial({
-      color: 0xdca43f,
-      emissive: 0xc27012,
-      emissiveIntensity: 0.65,
-      roughness: 0.24,
-      metalness: 0.80,
-    });
-    disposables.push(
-      crimsonLacquerMat,
-      antiqueGoldMat,
-      obsidianSealMat,
-      bronzeInlayMat,
-      fractureEdgeMat,
-    );
-
-    // Intact obsidian seal medallion with bronze rings & hairline crack ring
-    const sealGroup = new THREE.Group();
-    sealGroup.position.set(0, 0.12, 0);
-    const discGeo = new THREE.CylinderGeometry(1.26, 1.32, 0.18, 48);
-    discGeo.rotateX(Math.PI / 2);
-    const disc = new THREE.Mesh(discGeo, obsidianSealMat);
-    disc.castShadow = true;
-    disc.receiveShadow = true;
-
-    const ringOuterGeo = new THREE.TorusGeometry(1.16, 0.026, 14, 72);
-    const ringOuter = new THREE.Mesh(ringOuterGeo, bronzeInlayMat);
-    ringOuter.position.z = 0.095;
-    const ringBack = new THREE.Mesh(ringOuterGeo, bronzeInlayMat);
-    ringBack.position.z = -0.095;
-
-    const ringInnerGeo = new THREE.TorusGeometry(0.68, 0.015, 12, 64);
-    const ringInner = new THREE.Mesh(ringInnerGeo, fractureEdgeMat);
-    ringInner.position.z = 0.10;
-
-    disposables.push(discGeo, ringOuterGeo, ringInnerGeo);
-    sealGroup.add(disc, ringOuter, ringBack, ringInner);
-    scene.add(sealGroup);
-
-    // 56 irregular crystalline obsidian shards (bullet-time shatter)
-    const shardGroup = new THREE.Group();
-    const shards = buildCrystallineShards(obsidianSealMat, fractureEdgeMat, disposables);
-    for (const s of shards) shardGroup.add(s.mesh);
-    shardGroup.visible = false;
-    scene.add(shardGroup);
-
-    // Single thin crisp shockwave ring
-    const waveGeo = new THREE.TorusGeometry(1.0, 0.012, 10, 96);
-    const waveMat = new THREE.MeshBasicMaterial({
-      color: 0xf7d78a,
-      transparent: true,
-      opacity: 0,
-    });
-    disposables.push(waveGeo, waveMat);
-    const shockwave = new THREE.Mesh(waveGeo, waveMat);
-    shockwave.position.set(0, 0.12, 0.12);
-    scene.add(shockwave);
-
-    // Fine pinpoint studio dust / golden ember sparks
-    const EMBER_COUNT = 96;
-    const emberGeo = new THREE.BufferGeometry();
-    const emberPos = new Float32Array(EMBER_COUNT * 3);
-    const emberSeeds: Array<{ bx: number; by: number; bz: number; vx: number; vy: number; vz: number; speed: number }> = [];
-    for (let i = 0; i < EMBER_COUNT; i++) {
-      const ang = seededRand(i * 11.7 + 2.3) * Math.PI * 2;
-      const rad = 0.6 + seededRand(i * 6.1) * 4.4;
-      emberSeeds.push({
-        bx: Math.cos(ang) * rad,
-        by: (seededRand(i * 7.9) - 0.42) * 2.8,
-        bz: (seededRand(i * 5.3) - 0.5) * 3.0,
-        vx: Math.cos(ang) * (2.2 + seededRand(i * 13.3) * 3.6),
-        vy: Math.sin(ang) * (1.8 + seededRand(i * 15.1) * 3.2) + 0.6,
-        vz: (seededRand(i * 17.7) - 0.3) * 3.4,
-        speed: 0.25 + seededRand(i * 3.1) * 0.55,
-      });
+    // Starfield / pinpoint golden atmospheric dust spanning full sky column (y = -4 .. 28)
+    const STAR_COUNT = 160;
+    const starGeo = new THREE.BufferGeometry();
+    const starPos = new Float32Array(STAR_COUNT * 3);
+    const starSeeds: Array<{ x: number; y: number; z: number; drift: number }> = [];
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const x = (seededRand(i * 11.3 + 1.1) - 0.5) * 24;
+      const y = -3 + seededRand(i * 7.7 + 2.3) * 30;
+      const z = -10 + seededRand(i * 5.9 + 3.7) * 14;
+      starSeeds.push({ x, y, z, drift: 0.4 + seededRand(i * 3.1) * 0.9 });
+      starPos[i * 3 + 0] = x;
+      starPos[i * 3 + 1] = y;
+      starPos[i * 3 + 2] = z;
     }
-    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
-    const emberMat = new THREE.PointsMaterial({
-      color: 0xffd584,
-      size: 0.052,
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    const starMat = new THREE.PointsMaterial({
+      color: 0xf7d894,
+      size: 0.055,
       transparent: true,
-      opacity: 0.62,
+      opacity: 0.58,
       depthWrite: false,
     });
-    disposables.push(emberGeo, emberMat);
-    const embers = new THREE.Points(emberGeo, emberMat);
-    scene.add(embers);
+    disposables.push(starGeo, starMat);
+    const stars = new THREE.Points(starGeo, starMat);
+    scene.add(stars);
 
-    // Twin sculpted dragon anchors (populated when GLB loads)
-    const dragonA = new THREE.Group();
-    const dragonB = new THREE.Group();
-    scene.add(dragonA);
-    scene.add(dragonB);
+    // Subtle vertical wind/ember speed-streaks rushing downward during the 5s climb
+    const STREAK_COUNT = 42;
+    const streakPositions = new Float32Array(STREAK_COUNT * 2 * 3);
+    const streakSeeds: Array<{ x: number; z: number; y0: number; len: number; spd: number }> = [];
+    for (let i = 0; i < STREAK_COUNT; i++) {
+      const ang = seededRand(i * 19.3) * Math.PI * 2;
+      const rad = 2.6 + seededRand(i * 13.7) * 5.5;
+      streakSeeds.push({
+        x: Math.cos(ang) * rad,
+        z: Math.sin(ang) * rad * 0.7 - 1.2,
+        y0: seededRand(i * 9.1) * 18,
+        len: 0.45 + seededRand(i * 6.3) * 1.15,
+        spd: 0.8 + seededRand(i * 4.7) * 0.8,
+      });
+    }
+    const streakGeo = new THREE.BufferGeometry();
+    streakGeo.setAttribute('position', new THREE.BufferAttribute(streakPositions, 3));
+    const streakMat = new THREE.LineBasicMaterial({
+      color: 0xe6be68,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    disposables.push(streakGeo, streakMat);
+    const streaks = new THREE.LineSegments(streakGeo, streakMat);
+    scene.add(streaks);
+
+    // Single Imperial Crimson-Gold Sculpted Dragon Material
+    const waveUniforms: WaveUniforms = { uTime: { value: 0 }, uAmp: { value: 0.14 } };
+    const crimsonDragonMat = new THREE.MeshPhysicalMaterial({
+      color: 0x7c0b10,
+      roughness: 0.27,
+      metalness: 0.44,
+      clearcoat: 0.62,
+      clearcoatRoughness: 0.20,
+    });
+    attachSpineWaveShader(crimsonDragonMat, waveUniforms);
+    disposables.push(crimsonDragonMat);
+
+    // Subtle thin golden orbit ring halo behind the 3D VIE logo
+    const logoGroup = new THREE.Group();
+    logoGroup.position.set(0, LOGO_Y, 0);
+    const haloGeo = new THREE.TorusGeometry(1.42, 0.014, 12, 96);
+    const haloMat = new THREE.MeshBasicMaterial({
+      color: 0xe0b653,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+    });
+    const haloRing = new THREE.Mesh(haloGeo, haloMat);
+    haloRing.position.z = -0.06;
+    disposables.push(haloGeo, haloMat);
+    logoGroup.add(haloRing);
+
+    // Real 3D logo plane so the dragon physically flies IN FRONT (z>0) and BEHIND (z<0) it!
+    const logoGeo = new THREE.PlaneGeometry(2.15, 2.15);
+    const logoMat = new THREE.MeshBasicMaterial({
+      transparent: true,
+      alphaTest: 0.12,
+      opacity: 0,
+      depthWrite: true,
+      toneMapped: false,
+      side: THREE.DoubleSide,
+    });
+    const logoMesh = new THREE.Mesh(logoGeo, logoMat);
+    disposables.push(logoGeo, logoMat);
+    logoGroup.add(logoMesh);
+    logoGroup.visible = false;
+    scene.add(logoGroup);
+
+    // Dragon root
+    const dragonRoot = new THREE.Group();
+    scene.add(dragonRoot);
+
+    // Precompute smooth Act 1 ascent endpoint so Act 2 connects seamlessly
+    const ascendPos = (t: number, out: THREE.Vector3) => {
+      const p = clamp(t / ASCEND_END, 0, 1);
+      const theta = 0.4 + 2.4 * p + 8.6 * p * p; // steady accelerating spiral
+      const radius = lerp(3.15, 2.15, p);
+      const y = TOP_Y * (0.36 * p + 0.64 * p * p);
+      out.set(Math.cos(theta) * radius, y, Math.sin(theta) * radius * 0.72);
+    };
+
+    const endAscendPos = new THREE.Vector3();
+    ascendPos(ASCEND_END, endAscendPos);
+    // Poised hover spot front-left facing directly at the VIE CLIENT logo at (0, LOGO_Y, 0)
+    const stopPos = new THREE.Vector3(-2.55, LOGO_Y - 0.1, 1.35);
+    // Orbit starting angle matching stopPos smoothly on X/Z ellipse (rx=2.55, rz=1.85)
+    const orbitStartAngle = Math.atan2(stopPos.z / 1.85, stopPos.x / 2.55);
+
+    const sampleDragonState = (t: number, outPos: THREE.Vector3, outLook: THREE.Vector3): { amp: number; speedFactor: number } => {
+      if (t <= ASCEND_END) {
+        // Act 1: 1 dragon spiraling upward faster & faster into the sky
+        const p = t / ASCEND_END;
+        ascendPos(t, outPos);
+        ascendPos(Math.min(ASCEND_END, t + 0.04), outLook);
+        return { amp: lerp(0.11, 0.24, p), speedFactor: lerp(0.85, 2.35, p) };
+      }
+
+      if (t <= STOP_END) {
+        // Act 2: Dramatic brake & poised mid-air hover facing VIE CLIENT
+        const s = (t - ASCEND_END) / (STOP_END - ASCEND_END);
+        const e = easeOutCubic(clamp(s / 0.48, 0, 1));
+        outPos.lerpVectors(endAscendPos, stopPos, e);
+        outPos.y += Math.sin(s * Math.PI * 2) * 0.06; // subtle hover breathing
+        // Aim head smoothly toward center VIE CLIENT logo
+        outLook.set(0, LOGO_Y, 0);
+        return { amp: lerp(0.16, 0.065, e), speedFactor: lerp(1.2, 0.48, e) };
+      }
+
+      // Act 3: Coiling gracefully right around the 3D VIE CLIENT logo (true front & back!)
+      const o = (t - STOP_END) / (TOTAL_DURATION - STOP_END);
+      const easeStart = easeInOutCubic(clamp(o / 0.24, 0, 1));
+      const angleDelta = lerp(0, Math.PI * 2.55, o * 0.88 + easeStart * 0.12);
+      const theta = orbitStartAngle - angleDelta;
+      const rx = lerp(2.55, 2.32, clamp(o * 1.4, 0, 1));
+      const rz = lerp(1.85, 1.72, clamp(o * 1.4, 0, 1));
+      outPos.set(Math.cos(theta) * rx, LOGO_Y + Math.sin(theta * 2.0) * 0.22 - 0.05, Math.sin(theta) * rz);
+
+      const thetaNext = theta - 0.06;
+      outLook.set(
+        Math.cos(thetaNext) * rx,
+        LOGO_Y + Math.sin(thetaNext * 2.0) * 0.22 - 0.05,
+        Math.sin(thetaNext) * rz,
+      );
+      return { amp: 0.16, speedFactor: 1.45 };
+    };
+
+    const tmpPos = new THREE.Vector3();
+    const tmpLook = new THREE.Vector3();
+    const tmpDir = new THREE.Vector3();
 
     const evaluateSceneAt = (tSec: number) => {
       const t = clamp(tSec, 0, TOTAL_DURATION);
 
-      // Gentle cinematic fade-in on lights over first 0.6s
-      const introFade = easeOutCubic(clamp(t / 0.65, 0, 1));
-      keySpot.intensity = 46 * introFade;
-      rimLight.intensity = 1.65 * introFade;
-      fillLight.intensity = 0.22 * introFade;
-
-      // Camera sweeps smoothly inward with slight orbiting parallax + crisp impact recoil
-      const coilCam = easeInOutCubic(clamp(t / IMPACT_TIME, 0, 1));
-      const postCam = easeOutCubic(clamp((t - IMPACT_TIME) / 1.8, 0, 1));
-      let camX = Math.sin(t * 0.42) * lerp(0.85, 0.22, coilCam);
-      let camY = lerp(1.55, 0.78, coilCam) + postCam * 0.14;
-      let camZ = t < IMPACT_TIME ? lerp(10.6, 8.75, coilCam) : lerp(8.75, 9.15, postCam);
-      if (t >= IMPACT_TIME && t < IMPACT_TIME + 0.18) {
-        const shakeEnv = 1 - (t - IMPACT_TIME) / 0.18;
-        camX += Math.sin(t * 138) * 0.11 * shakeEnv;
-        camY += Math.cos(t * 162) * 0.08 * shakeEnv;
+      // Update dragon pose & orientation
+      const { amp, speedFactor } = sampleDragonState(t, tmpPos, tmpLook);
+      dragonRoot.position.copy(tmpPos);
+      tmpDir.subVectors(tmpLook, tmpPos);
+      if (tmpDir.lengthSq() > 1e-6) {
+        tmpDir.normalize();
+        const yaw = Math.atan2(-tmpDir.z, tmpDir.x);
+        const pitch = Math.asin(clamp(tmpDir.y, -0.58, 0.58)) * 0.72;
+        const bank = t <= ASCEND_END ? 0.16 : t <= STOP_END ? 0.03 : 0.14;
+        dragonRoot.rotation.order = 'YXZ';
+        dragonRoot.rotation.set(0, yaw, pitch + bank * (tmpPos.z >= 0 ? 0.25 : -0.25));
       }
-      camera.position.set(camX, camY, camZ);
-      camera.lookAt(0, 0.14, 0);
+      const scale = t <= ASCEND_END ? lerp(0.86, 0.94, t / ASCEND_END) : t <= STOP_END ? 0.92 : 0.84;
+      dragonRoot.scale.setScalar(scale);
 
-      // Spine wave uniforms
-      waveUniformsA.uTime.value = t;
-      waveUniformsB.uTime.value = t + 1.57;
-      waveUniformsA.uAmp.value = lerp(0.11, 0.16, coilCam);
-      waveUniformsB.uAmp.value = lerp(0.11, 0.16, coilCam);
+      waveUniforms.uTime.value = t * (0.65 + speedFactor * 0.55);
+      waveUniforms.uAmp.value = amp;
 
-      // Majestic circular orbit -> lunging convergence -> unobstructed shatter parting
-      const placeDragon = (grp: THREE.Group, phase: number) => {
-        const postT = clamp((t - IMPACT_TIME) / 0.62, 0, 1);
-        const scale = t < IMPACT_TIME ? lerp(0.84, 0.96, coilCam) : Math.max(0.001, 0.96 * (1 - easeInCubic(postT)));
-        grp.visible = scale > 0.015;
-        if (!grp.visible) return;
+      // Camera tracks skyward ascent smoothly, then settles cleanly framing Logo + Orbiting Dragon
+      const camTargetY = t <= ASCEND_END ? tmpPos.y + 0.35 : LOGO_Y - 0.15;
+      const camDist = t <= ASCEND_END ? lerp(8.4, 7.6, t / ASCEND_END) : lerp(7.6, 8.35, easeOutCubic(clamp((t - ASCEND_END) / 1.2, 0, 1)));
+      const camX = t <= ASCEND_END ? Math.sin(t * 0.6) * 0.55 : lerp(Math.sin(ASCEND_END * 0.6) * 0.55, 0, easeOutCubic(clamp((t - ASCEND_END) / 0.8, 0, 1)));
+      camera.position.set(camX, camTargetY - (t <= ASCEND_END ? 0.85 : 0.0), camDist);
+      camera.lookAt(0, camTargetY, 0);
 
-        let radius = 4.2;
-        let omega = 0.95;
-        if (t <= 3.35) {
-          radius = lerp(4.2, 2.35, easeInOutCubic(t / 3.35));
-        } else if (t <= IMPACT_TIME) {
-          const tight = (t - 3.35) / (IMPACT_TIME - 3.35);
-          radius = lerp(2.35, 1.35, easeInCubic(tight));
-          omega = lerp(0.95, 1.28, tight);
-        } else {
-          // Part cleanly outward left & right so shattered obsidian ring is unobstructed center-frame
-          radius = 1.95 + easeOutCubic(postT) * 6.8;
-          omega = 1.28;
+      // Lights follow dragon altitude cleanly
+      keyLight.position.set(5.5, camTargetY + 8.5, 7.0);
+      rimLight.position.set(-7.5, camTargetY + 3.8, -5.2);
+      underFill.position.set(0, camTargetY - 4.5, 3.5);
+
+      // Vertical speed streaks rush downward faster during Act 1
+      const streakAttr = streakGeo.attributes.position as THREE.BufferAttribute;
+      if (t < STOP_END) {
+        const p = clamp(t / ASCEND_END, 0, 1);
+        const speedIntensity = t <= ASCEND_END ? p : Math.max(0, 1 - (t - ASCEND_END) / 0.65);
+        streakMat.opacity = lerp(0.08, 0.52, speedIntensity);
+        const fallOffset = t * (2.5 + p * 12.0);
+        for (let i = 0; i < STREAK_COUNT; i++) {
+          const s = streakSeeds[i];
+          const ySpan = 16;
+          const relY = ((s.y0 - fallOffset * s.spd) % ySpan + ySpan) % ySpan - ySpan * 0.5;
+          const y = camTargetY + relY;
+          const l = s.len * (0.65 + speedIntensity * 1.45);
+          streakAttr.setXYZ(i * 2 + 0, s.x, y, s.z);
+          streakAttr.setXYZ(i * 2 + 1, s.x, y + l, s.z);
         }
-
-        // Offset initial angle so both sculpted dragons frame the seal symmetrically side-by-side
-        const theta = phase + 0.25 + (t - 0.55) * omega;
-        const x = Math.cos(theta) * radius;
-        const z = Math.sin(theta) * radius * 0.46;
-        const y = Math.sin(theta * 2.0 + phase) * lerp(0.24, 0.08, coilCam) + 0.14;
-
-        // Orient strictly inward/head-first toward the seal convergence
-        const yaw = Math.atan2(-z, -x);
-        const bank = lerp(0.08, 0.22, clamp((t - 2.6) / 1.5, 0, 1));
-
-        grp.position.set(x, y, z);
-        grp.rotation.set(0, yaw, bank * (x >= 0 ? -0.22 : 0.22));
-        grp.scale.setScalar(scale);
-      };
-      placeDragon(dragonA, 0);
-      placeDragon(dragonB, Math.PI);
-
-      // Seal vs bullet-time crystalline obsidian shatter
-      if (t < IMPACT_TIME) {
-        sealGroup.visible = true;
-        shardGroup.visible = false;
-        const tight = clamp((t - 3.25) / (IMPACT_TIME - 3.25), 0, 1);
-        const tremble = tight > 0 ? Math.sin(t * 78) * 0.022 * tight : 0;
-        sealGroup.position.set(tremble, 0.12, 0);
-        sealGroup.rotation.set(0.06, Math.sin(t * 0.75) * 0.18, t * 0.12);
-        sealGroup.scale.setScalar(lerp(0.94, 1.02, introFade));
-        bronzeInlayMat.emissiveIntensity = lerp(0.08, 0.58, tight);
-        fractureEdgeMat.emissiveIntensity = lerp(0.18, 1.35, tight);
-        impactLight.intensity = lerp(0, 1.8, tight);
-        waveMat.opacity = 0;
+        streakAttr.needsUpdate = true;
+        streaks.visible = true;
       } else {
-        sealGroup.visible = false;
-        const rawDt = t - IMPACT_TIME;
-        shardGroup.visible = rawDt < 1.52;
-        const bt = bulletTimeMap(rawDt);
-
-        fractureEdgeMat.emissiveIntensity = lerp(1.05, 0.22, clamp(rawDt / 1.15, 0, 1));
-        impactLight.intensity = 4.2 * Math.exp(-rawDt * 4.2);
-
-        if (shardGroup.visible) {
-          for (const s of shards) {
-            const x = s.basePos.x + s.vel.x * bt;
-            const y = s.basePos.y + s.vel.y * bt - 0.5 * 3.6 * bt * bt;
-            const z = s.basePos.z + s.vel.z * bt;
-            s.mesh.position.set(x, y, z);
-            s.mesh.rotation.set(
-              s.baseRot.x + s.spin.x * bt,
-              s.baseRot.y + s.spin.y * bt,
-              s.baseRot.z + s.spin.z * bt,
-            );
-            const fadeScale = rawDt > 0.92 ? Math.max(0.001, 1 - (rawDt - 0.92) / 0.58) : 1;
-            s.mesh.scale.setScalar(fadeScale);
-          }
-        }
-
-        const waveT = clamp(rawDt / 0.56, 0, 1);
-        shockwave.scale.setScalar(lerp(0.65, 5.2, easeOutCubic(waveT)));
-        waveMat.opacity = (1 - waveT) * 0.54;
+        streaks.visible = false;
       }
 
-      // Pinpoint golden sparks
-      const attr = emberGeo.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < EMBER_COUNT; i++) {
-        const e = emberSeeds[i];
-        if (t < IMPACT_TIME) {
-          const a = t * e.speed * 0.65;
-          attr.setXYZ(
-            i,
-            e.bx * Math.cos(a) - e.bz * Math.sin(a) * 0.35,
-            e.by + Math.sin(t * 1.4 + i) * 0.18,
-            e.bz,
-          );
-        } else {
-          const bt = bulletTimeMap(t - IMPACT_TIME);
-          attr.setXYZ(i, e.vx * bt, 0.12 + e.vy * bt - 0.85 * bt * bt, e.vz * bt);
-        }
-      }
-      attr.needsUpdate = true;
-      emberMat.opacity = t < IMPACT_TIME ? 0.45 * introFade : clamp(0.88 - (t - IMPACT_TIME) * 0.46, 0.08, 0.88);
+      // 3D VIE logo & title materialize crisply as dragon reaches the sky apex (t = 4.90..5.55s)
+      const revealRaw = clamp((t - 4.88) / 0.65, 0, 1);
+      const rev = easeOutCubic(revealRaw);
+      logoGroup.visible = rev > 0.01;
+      logoMat.opacity = rev;
+      haloMat.opacity = rev * 0.34;
+      logoGroup.scale.setScalar(lerp(0.88, 1.0, rev));
 
-      // Sharp VIE CLIENT reveal (lasts a generous ~2.05s hold)
-      const revRaw = clamp((t - REVEAL_START) / 0.72, 0, 1);
-      const rev = easeOutCubic(revRaw);
-      const sheen = clamp((t - (REVEAL_START + 0.35)) / 1.15, 0, 1);
-      if (revealWrapRef.current) {
-        revealWrapRef.current.style.opacity = rev.toFixed(3);
-        revealWrapRef.current.style.transform = `translate3d(0, ${(1 - rev) * 16}px, 0) scale(${lerp(0.94, 1.0, rev).toFixed(3)})`;
+      // HTML wordmark directly below 3D logo
+      const sheen = clamp((t - 5.35) / 1.45, 0, 1);
+      if (titleWrapRef.current) {
+        titleWrapRef.current.style.opacity = rev.toFixed(3);
+        titleWrapRef.current.style.transform = `translate3d(0, ${(1 - rev) * 14}px, 0)`;
       }
-      setRevealState((prev) =>
+      setTitleState((prev) =>
         Math.abs(prev.opacity - rev) > 0.015 || Math.abs(prev.sheen - sheen) > 0.02
-          ? { opacity: rev, scale: lerp(0.94, 1.0, rev), sheen }
+          ? { opacity: rev, sheen }
           : prev,
       );
 
@@ -600,9 +414,85 @@ export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: 
 
     let disposed = false;
     let rafId = 0;
+    let dragonReady = false;
+    let logoReady = false;
 
-    const loader = new GLTFLoader();
-    loader.load(
+    const tryStart = () => {
+      if (disposed || !dragonReady || !logoReady) return;
+      setLoaded(true);
+
+      if (seekTimeSec !== null && seekTimeSec !== undefined) {
+        evaluateSceneAt(seekTimeSec);
+        return;
+      }
+
+      let warmup = 0;
+      let startMs = 0;
+      let firedAscend = false;
+      let firedStop = false;
+      let firedOrbit = false;
+      let completed = false;
+
+      const tick = (now: number) => {
+        if (disposed) return;
+        if (warmup < 2) {
+          warmup++;
+          evaluateSceneAt(0);
+          rafId = requestAnimationFrame(tick);
+          return;
+        }
+        if (startMs === 0) startMs = now;
+        const elapsed = (now - startMs) * 0.001;
+
+        if (!firedAscend && elapsed >= 0.12) {
+          firedAscend = true;
+          soundEngine.playDragonIntroPhase('ascend');
+        }
+        if (!firedStop && elapsed >= ASCEND_END) {
+          firedStop = true;
+          soundEngine.playDragonIntroPhase('stop');
+        }
+        if (!firedOrbit && elapsed >= STOP_END) {
+          firedOrbit = true;
+          soundEngine.playDragonIntroPhase('orbit');
+        }
+
+        evaluateSceneAt(elapsed);
+
+        if (elapsed >= TOTAL_DURATION && !completed) {
+          completed = true;
+          completeRef.current();
+          return;
+        }
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    };
+
+    const texLoader = new THREE.TextureLoader();
+    texLoader.load(
+      vieDragonLogo,
+      (tex) => {
+        if (disposed) {
+          tex.dispose();
+          return;
+        }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        disposables.push(tex);
+        logoMat.map = tex;
+        logoMat.needsUpdate = true;
+        logoReady = true;
+        tryStart();
+      },
+      undefined,
+      () => {
+        logoReady = true;
+        tryStart();
+      },
+    );
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
       dragonGlbUrl,
       (gltf) => {
         if (disposed) return;
@@ -617,67 +507,10 @@ export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: 
           return;
         }
         disposables.push(dragonGeo);
-
-        const meshA = new THREE.Mesh(dragonGeo, crimsonLacquerMat);
-        meshA.castShadow = true;
-        meshA.receiveShadow = true;
-        dragonA.add(meshA);
-
-        const meshB = new THREE.Mesh(dragonGeo, antiqueGoldMat);
-        meshB.castShadow = true;
-        meshB.receiveShadow = true;
-        dragonB.add(meshB);
-
-        setLoaded(true);
-
-        // Deterministic seek capture mode
-        if (seekTimeSec !== null && seekTimeSec !== undefined) {
-          evaluateSceneAt(seekTimeSec);
-          return;
-        }
-
-        // Wait 2 painted frames before starting clock so Electron never drops early frames
-        let warmup = 0;
-        let startMs = 0;
-        let firedCoil = false;
-        let firedImpact = false;
-        let firedReveal = false;
-        let completed = false;
-
-        const tick = (now: number) => {
-          if (disposed) return;
-          if (warmup < 2) {
-            warmup++;
-            evaluateSceneAt(0);
-            rafId = requestAnimationFrame(tick);
-            return;
-          }
-          if (startMs === 0) startMs = now;
-          const elapsed = (now - startMs) * 0.001;
-
-          if (!firedCoil && elapsed >= 0.12) {
-            firedCoil = true;
-            soundEngine.playDragonIntroPhase('coil');
-          }
-          if (!firedImpact && elapsed >= IMPACT_TIME) {
-            firedImpact = true;
-            soundEngine.playDragonIntroPhase('impact');
-          }
-          if (!firedReveal && elapsed >= REVEAL_START + 0.12) {
-            firedReveal = true;
-            soundEngine.playDragonIntroPhase('reveal');
-          }
-
-          evaluateSceneAt(elapsed);
-
-          if (elapsed >= TOTAL_DURATION && !completed) {
-            completed = true;
-            completeRef.current();
-            return;
-          }
-          rafId = requestAnimationFrame(tick);
-        };
-        rafId = requestAnimationFrame(tick);
+        const dragonMesh = new THREE.Mesh(dragonGeo, crimsonDragonMat);
+        dragonRoot.add(dragonMesh);
+        dragonReady = true;
+        tryStart();
       },
       undefined,
       () => {
@@ -700,54 +533,42 @@ export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: 
 
   return (
     <div
-      ref={containerRef}
       data-dragon-loaded={loaded ? 'true' : 'false'}
-      className="relative h-full w-full overflow-hidden bg-[#050508]"
+      className="relative h-full w-full overflow-hidden bg-[#040509]"
     >
       <div ref={hostRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Subtle vignette framing without muddy glow */}
+      {/* Subtle night-sky radial vignette */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            'radial-gradient(ellipse 70% 64% at 50% 48%, rgba(5,5,8,0) 44%, rgba(3,3,5,0.74) 100%)',
+            'radial-gradient(ellipse 72% 66% at 50% 48%, rgba(4,5,9,0) 44%, rgba(2,2,5,0.72) 100%)',
         }}
       />
 
-      {/* Razor-sharp VIE CLIENT reveal post-shatter */}
+      {/* Razor-sharp VIE CLIENT wordmark placed cleanly under the 3D logo plane */}
       <div
-        ref={revealWrapRef}
-        className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center"
+        ref={titleWrapRef}
+        className="pointer-events-none absolute inset-x-0 bottom-[18%] z-10 flex flex-col items-center justify-center"
         style={{
-          opacity: revealState.opacity,
-          transform: `translate3d(0, ${(1 - revealState.opacity) * 16}px, 0) scale(${revealState.scale})`,
+          opacity: titleState.opacity,
+          transform: `translate3d(0, ${(1 - titleState.opacity) * 14}px, 0)`,
         }}
       >
-        <img
-          src={vieDragonLogo}
-          alt="Vie Client"
-          className="h-28 w-28 object-contain"
+        <h1
+          className="text-[44px] font-extrabold uppercase tracking-[0.22em]"
           style={{
-            filter:
-              'drop-shadow(0 18px 28px rgba(0,0,0,0.9)) drop-shadow(0 0 12px rgba(212,169,78,0.26))',
+            backgroundImage: `linear-gradient(108deg, #C89B3C 0%, #F0D99B 38%, #FFFDF7 ${Math.round(lerp(18, 92, titleState.sheen))}%, #F0D99B 72%, #B8872C 100%)`,
+            WebkitBackgroundClip: 'text',
+            WebkitTextFillColor: 'transparent',
+            filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.95))',
           }}
-        />
-        <div className="relative mt-4 px-3 py-1">
-          <h1
-            className="text-[44px] font-extrabold uppercase tracking-[0.22em]"
-            style={{
-              backgroundImage: `linear-gradient(108deg, #C89B3C 0%, #F0D99B 38%, #FFFDF7 ${Math.round(lerp(18, 92, revealState.sheen))}%, #F0D99B 72%, #B8872C 100%)`,
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              filter: 'drop-shadow(0 8px 18px rgba(0,0,0,0.95))',
-            }}
-          >
-            VIE CLIENT
-          </h1>
-        </div>
-        <div className="mt-2 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.34em] text-[#D4A94E]/85">
+        >
+          VIE CLIENT
+        </h1>
+        <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.34em] text-[#D4A94E]/85">
           <span className="h-px w-8 bg-[#D4A94E]/50" />
           <span>Native Performance · Vietnam</span>
           <span className="h-px w-8 bg-[#D4A94E]/50" />
