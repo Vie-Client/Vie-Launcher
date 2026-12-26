@@ -216,13 +216,13 @@ function createMainWindow(): void {
         fs.writeFileSync(path.join(captureDir, 'launching.png'), launchImg.toPNG());
         await mainWindow!.webContents.executeJavaScript('window.__viePreviewLaunch?.(false)');
 
-        // Capture 5 deterministic Blender Cycles cinema dragon keyframes (8.8s)
+        // Capture 5 deterministic Blender Cycles cinema dragon + floating guardian keyframes (10.0s)
         const splashFrames: Array<[string, number, number]> = [
-          ['splash-ascend-1.png', 1.40, 260],
-          ['splash-ascend-fast.png', 3.83, 240],
-          ['splash-stop.png', 5.40, 240],
-          ['splash-orbit-front.png', 6.60, 240],
-          ['splash-orbit-back.png', 8.20, 260],
+          ['splash-ascend-1.png', 0.60, 260],
+          ['splash-ascend-fast.png', 2.73, 240],
+          ['splash-stop.png', 4.60, 240],
+          ['splash-orbit-front.png', 6.00, 240],
+          ['splash-orbit-back.png', 8.00, 260],
         ];
         for (const [fname, seekSec, waitMs] of splashFrames) {
           await mainWindow!.webContents.executeJavaScript(`window.__vieShowSplash?.(true, false, ${seekSec})`);
