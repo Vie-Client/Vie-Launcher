@@ -1,0 +1,32 @@
+{
+  "name": "Vie Launcher Shared Design Tokens",
+  "version": "1.0.0",
+  "colors": {
+    "bgBase": "#0A0A0D",
+    "bgChrome": "#0F0F13",
+    "bgSurface": "#141419",
+    "bgSurfaceHover": "#1B1B22",
+    "bgWell": "#0B0B0F",
+    "borderSubtle": "#1E1E26",
+    "borderDefault": "#282832",
+    "borderStrong": "#3A3A47",
+    "inkPrimary": "#F4F4F6",
+    "inkSecondary": "#9A9AA6",
+    "inkMuted": "#6A6A76",
+    "accentCrimson": "#D92626",
+    "accentCrimsonHover": "#EA3535",
+    "accentBronze": "#D4A94E",
+    "accentBronzeBright": "#E8C574",
+    "accentJade": "#10B981"
+  },
+  "typography": {
+    "sans": "Be Vietnam Pro",
+    "mono": "JetBrains Mono"
+  },
+  "radii": {
+    "control": 8,
+    "card": 12,
+    "modal": 16,
+    "pill": 999
+  }
+}

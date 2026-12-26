@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-electron/
+release/
+native/vie_boost_core/build/
+native/vie_rust_engine/target/
+native/dist/
+*.log
+*.bak
+scratch/
+.DS_Store
+Thumbs.db
+.env
+.env.*

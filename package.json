@@ -1,0 +1,92 @@
+{
+  "name": "vie-launcher",
+  "version": "1.0.0",
+  "description": "Vie Launcher — Free open-source Minecraft launcher featuring Vietnamese cultural design, multi-account management, and a native C11 FPS optimization engine.",
+  "license": "GPL-3.0-or-later",
+  "author": "Vie Launcher Contributors",
+  "main": "dist-electron/main.js",
+  "scripts": {
+    "dev": "vite",
+    "build:native": "python tools/build_native.py",
+    "build:branding": "python tools/build_branding.py",
+    "build:electron": "node tools/build_electron.mjs",
+    "build:renderer": "vite build",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && npm run build:electron && npm run build:renderer",
+    "start": "electron .",
+    "test": "vitest run",
+    "pack:win": "npm run build:native && npm run build:branding && npm run build && electron-builder --win --x64"
+  },
+  "dependencies": {
+    "@types/three": "^0.188.0",
+    "framer-motion": "^11.15.0",
+    "lucide-react": "^0.469.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "electron": "^33.3.1",
+    "electron-builder": "^25.1.8",
+    "esbuild": "^0.24.2",
+    "postcss": "^8.4.49",
+    "tailwindcss": "^3.4.17",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "vitest": "^2.1.8"
+  },
+  "build": {
+    "appId": "org.vielauncher.desktop",
+    "productName": "Vie Launcher",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "assets/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "native/dist",
+        "to": "native",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "icon": "assets/icon.ico",
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "Vie-Launcher-Portable-${version}-x64.exe"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "artifactName": "Vie-Launcher-Setup-${version}-x64.exe"
+    }
+  }
+}

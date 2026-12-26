@@ -1,0 +1,419 @@
+#include "vie_boost.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#if defined(_WIN32)
+#include <windows.h>
+#include <mmsystem.h>
+#include <psapi.h>
+
+#ifndef ProcessPowerThrottling
+#define ProcessPowerThrottling ((PROCESS_INFORMATION_CLASS)4)
+#endif
+
+typedef struct ViePowerThrottlingState {
+    ULONG Version;
+    ULONG ControlMask;
+    ULONG StateMask;
+} ViePowerThrottlingState;
+
+#ifndef PROCESS_POWER_THROTTLING_CURRENT_VERSION
+#define PROCESS_POWER_THROTTLING_CURRENT_VERSION 1
+#endif
+#ifndef PROCESS_POWER_THROTTLING_EXECUTION_SPEED
+#define PROCESS_POWER_THROTTLING_EXECUTION_SPEED 0x1
+#endif
+#ifndef PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION
+#define PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION 0x4
+#endif
+
+typedef LONG (WINAPI *PFN_NtSetTimerResolution)(ULONG DesiredRes, BOOLEAN SetRes, PULONG CurrentRes);
+typedef LONG (WINAPI *PFN_NtQueryTimerResolution)(PULONG MinimumRes, PULONG MaximumRes, PULONG CurrentRes);
+typedef LONG (WINAPI *PFN_NtSetInformationProcess)(HANDLE ProcessHandle, ULONG InfoClass, PVOID Info, ULONG Length);
+typedef LONG (WINAPI *PFN_D3DKMTSetProcessSchedulingPriorityClass)(HANDLE ProcessHandle, int PriorityClass);
+
+typedef BOOL (WINAPI *PFN_SetProcessInformation)(
+    HANDLE,
+    PROCESS_INFORMATION_CLASS,
+    LPVOID,
+    DWORD
+);
+
+typedef DWORD (WINAPI *PFN_PowerGetActiveScheme)(HKEY, GUID**);
+typedef DWORD (WINAPI *PFN_PowerSetActiveScheme)(HKEY, const GUID*);
+typedef HANDLE (WINAPI *PFN_AvSetMmThreadCharacteristicsW)(LPCWSTR, LPDWORD);
+typedef BOOL (WINAPI *PFN_AvRevertMmThreadCharacteristics)(HANDLE);
+
+/* Windows built-in High Performance Power Plan GUID: 8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c */
+static const GUID VIE_GUID_HIGH_PERF = {
+    0x8c5e7fda, 0xe8bf, 0x4a96, { 0x9a, 0x85, 0xa6, 0xe2, 0x3a, 0x8c, 0x63, 0x5c }
+};
+
+static int set_hkcu_sz_utf8(const wchar_t* subkey, const char* value_name_utf8, const wchar_t* value_data) {
+    if (!value_name_utf8 || value_name_utf8[0] == '\0') return -1;
+
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, value_name_utf8, -1, NULL, 0);
+    if (wlen <= 0) return -1;
+    wchar_t* wname = (wchar_t*)malloc((size_t)wlen * sizeof(wchar_t));
+    if (!wname) return -1;
+    MultiByteToWideChar(CP_UTF8, 0, value_name_utf8, -1, wname, wlen);
+
+    HKEY hKey = NULL;
+    LONG status = RegCreateKeyExW(
+        HKEY_CURRENT_USER,
+        subkey,
+        0,
+        NULL,
+        REG_OPTION_NON_VOLATILE,
+        KEY_SET_VALUE,
+        NULL,
+        &hKey,
+        NULL
+    );
+    if (status != ERROR_SUCCESS) {
+        free(wname);
+        return -2;
+    }
+
+    DWORD bytes = (DWORD)((wcslen(value_data) + 1) * sizeof(wchar_t));
+    status = RegSetValueExW(hKey, wname, 0, REG_SZ, (const BYTE*)value_data, bytes);
+    RegCloseKey(hKey);
+    free(wname);
+    return (status == ERROR_SUCCESS) ? 0 : -3;
+}
+
+VIE_API int vie_set_gpu_high_perf(const char* exe_path) {
+    return set_hkcu_sz_utf8(
+        L"Software\\Microsoft\\DirectX\\UserGpuPreferences",
+        exe_path,
+        L"GpuPreference=2;"
+    );
+}
+
+VIE_API int vie_set_disable_fso(const char* exe_path) {
+    return set_hkcu_sz_utf8(
+        L"Software\\Microsoft\\Windows NT\\CurrentVersion\\AppCompatFlags\\Layers",
+        exe_path,
+        L"~ DISABLEDXMAXIMIZEDWINDOWEDMODE"
+    );
+}
+
+VIE_API int vie_trim_process_memory(uint32_t pid) {
+    if (pid == 0) return -1;
+    HANDLE hProc = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_SET_QUOTA, FALSE, (DWORD)pid);
+    if (!hProc) return -2;
+
+    BOOL ok = EmptyWorkingSet(hProc);
+    if (!ok) {
+        ok = SetProcessWorkingSetSize(hProc, (SIZE_T)-1, (SIZE_T)-1);
+    }
+    CloseHandle(hProc);
+    return ok ? 0 : -3;
+}
+
+static void trim_pids_csv(const char* csv) {
+    if (!csv || csv[0] == '\0') return;
+    const char* p = csv;
+    while (*p) {
+        while (*p == ',' || *p == ' ' || *p == '\t') p++;
+        if (*p == '\0') break;
+        char* end = NULL;
+        unsigned long pid = strtoul(p, &end, 10);
+        if (pid > 0) {
+            vie_trim_process_memory((uint32_t)pid);
+        }
+        if (end == p) break;
+        p = end;
+    }
+}
+
+static void disable_eco_qos(HANDLE hGame) {
+    HMODULE hKernel = GetModuleHandleW(L"kernel32.dll");
+    if (!hKernel) return;
+    PFN_SetProcessInformation fn =
+        (PFN_SetProcessInformation)(void*)GetProcAddress(hKernel, "SetProcessInformation");
+    if (!fn) return;
+    ViePowerThrottlingState pts;
+    memset(&pts, 0, sizeof(pts));
+    pts.Version = PROCESS_POWER_THROTTLING_CURRENT_VERSION;
+    pts.ControlMask = PROCESS_POWER_THROTTLING_EXECUTION_SPEED | PROCESS_POWER_THROTTLING_IGNORE_TIMER_RESOLUTION;
+    pts.StateMask = 0;
+    fn(hGame, ProcessPowerThrottling, &pts, sizeof(pts));
+}
+
+static void boost_io_and_gpu_priority(HANDLE hGame) {
+    HMODULE hNtdll = GetModuleHandleW(L"ntdll.dll");
+    if (hNtdll) {
+        PFN_NtSetInformationProcess fnSetInfo =
+            (PFN_NtSetInformationProcess)(void*)GetProcAddress(hNtdll, "NtSetInformationProcess");
+        if (fnSetInfo) {
+            /* ProcessIoPriority = 33, IoPriorityHigh = 2 */
+            ULONG ioHigh = 2;
+            fnSetInfo(hGame, 33, &ioHigh, sizeof(ioHigh));
+        }
+    }
+    HMODULE hGdi = LoadLibraryW(L"gdi32.dll");
+    if (hGdi) {
+        PFN_D3DKMTSetProcessSchedulingPriorityClass fnGpuPrio =
+            (PFN_D3DKMTSetProcessSchedulingPriorityClass)(void*)GetProcAddress(
+                hGdi, "D3DKMTSetProcessSchedulingPriorityClass"
+            );
+        if (fnGpuPrio) {
+            /* D3DKMT_SCHEDULINGPRIORITYCLASS_HIGH = 4 */
+            fnGpuPrio(hGame, 4);
+        }
+        FreeLibrary(hGdi);
+    }
+}
+
+static uint64_t filetime_to_u64(const FILETIME* ft) {
+    return (((uint64_t)ft->dwHighDateTime) << 32) | (uint64_t)ft->dwLowDateTime;
+}
+
+VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
+    if (!out_info) return -1;
+    memset(out_info, 0, sizeof(*out_info));
+    out_info->game_pid = game_pid;
+
+    MEMORYSTATUSEX ms;
+    ms.dwLength = sizeof(ms);
+    if (GlobalMemoryStatusEx(&ms)) {
+        out_info->total_ram_mb = (uint64_t)(ms.ullTotalPhys / (1024ULL * 1024ULL));
+        out_info->avail_ram_mb = (uint64_t)(ms.ullAvailPhys / (1024ULL * 1024ULL));
+        if (out_info->total_ram_mb >= out_info->avail_ram_mb) {
+            out_info->used_ram_mb = out_info->total_ram_mb - out_info->avail_ram_mb;
+        }
+    }
+
+    FILETIME idle1, kern1, user1, idle2, kern2, user2;
+    if (GetSystemTimes(&idle1, &kern1, &user1)) {
+        Sleep(60);
+        if (GetSystemTimes(&idle2, &kern2, &user2)) {
+            uint64_t idle_d = filetime_to_u64(&idle2) - filetime_to_u64(&idle1);
+            uint64_t kern_d = filetime_to_u64(&kern2) - filetime_to_u64(&kern1);
+            uint64_t user_d = filetime_to_u64(&user2) - filetime_to_u64(&user1);
+            uint64_t total_d = kern_d + user_d;
+            if (total_d > 0 && total_d >= idle_d) {
+                out_info->cpu_load_pct = (double)(total_d - idle_d) * 100.0 / (double)total_d;
+                if (out_info->cpu_load_pct < 0.0) out_info->cpu_load_pct = 0.0;
+                if (out_info->cpu_load_pct > 100.0) out_info->cpu_load_pct = 100.0;
+            }
+        }
+    }
+
+    if (game_pid > 0) {
+        HANDLE hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)game_pid);
+        if (hProc) {
+            PROCESS_MEMORY_COUNTERS pmc;
+            memset(&pmc, 0, sizeof(pmc));
+            if (GetProcessMemoryInfo(hProc, &pmc, sizeof(pmc))) {
+                out_info->game_ram_mb = (uint64_t)(pmc.WorkingSetSize / (1024ULL * 1024ULL));
+            }
+            CloseHandle(hProc);
+        }
+    }
+
+    HMODULE hNtdll = GetModuleHandleW(L"ntdll.dll");
+    if (hNtdll) {
+        PFN_NtQueryTimerResolution fnQuery =
+            (PFN_NtQueryTimerResolution)(void*)GetProcAddress(hNtdll, "NtQueryTimerResolution");
+        if (fnQuery) {
+            ULONG minRes = 0, maxRes = 0, curRes = 0;
+            if (fnQuery(&minRes, &maxRes, &curRes) == 0 && curRes > 0) {
+                out_info->timer_res_us = (uint32_t)(curRes / 10UL);
+            }
+        }
+    }
+    return 0;
+}
+
+VIE_API int vie_optimize_game_process(
+    uint32_t game_pid,
+    int high_priority,
+    int pin_pcores,
+    int timer_1ms,
+    int power_high,
+    const char* trim_pids_csv_arg,
+    int wait_until_exit
+) {
+    if (trim_pids_csv_arg && trim_pids_csv_arg[0] != '\0') {
+        trim_pids_csv(trim_pids_csv_arg);
+    }
+
+    HANDLE hGame = NULL;
+    if (game_pid > 0) {
+        hGame = OpenProcess(
+            PROCESS_SET_INFORMATION | PROCESS_QUERY_INFORMATION | SYNCHRONIZE,
+            FALSE,
+            (DWORD)game_pid
+        );
+    }
+
+    if (hGame) {
+        disable_eco_qos(hGame);
+        if (high_priority) {
+            SetPriorityClass(hGame, HIGH_PRIORITY_CLASS);
+            boost_io_and_gpu_priority(hGame);
+        }
+        if (pin_pcores) {
+            VieHardwareInfo hw;
+            if (vie_probe_hardware(&hw) == 0) {
+                DWORD_PTR proc_mask = 0;
+                DWORD_PTR sys_mask = 0;
+                if (GetProcessAffinityMask(hGame, &proc_mask, &sys_mask)) {
+                    DWORD_PTR target = 0;
+                    if (hw.is_hybrid_cpu && hw.p_core_mask != 0) {
+                        target = (DWORD_PTR)hw.p_core_mask & sys_mask;
+                    } else if (hw.logical_cores >= 4) {
+                        target = sys_mask & ~((DWORD_PTR)1);
+                    }
+                    if (target != 0) {
+                        SetProcessAffinityMask(hGame, target);
+                    }
+                }
+            }
+        }
+    }
+
+    HMODULE hPowr = NULL;
+    PFN_PowerSetActiveScheme fnPowerSet = NULL;
+    GUID* saved_scheme = NULL;
+    int power_changed = 0;
+    if (power_high) {
+        hPowr = LoadLibraryW(L"powrprof.dll");
+        if (hPowr) {
+            PFN_PowerGetActiveScheme fnPowerGet =
+                (PFN_PowerGetActiveScheme)(void*)GetProcAddress(hPowr, "PowerGetActiveScheme");
+            fnPowerSet =
+                (PFN_PowerSetActiveScheme)(void*)GetProcAddress(hPowr, "PowerSetActiveScheme");
+            if (fnPowerGet && fnPowerSet) {
+                if (fnPowerGet(NULL, &saved_scheme) == ERROR_SUCCESS && saved_scheme != NULL) {
+                    if (memcmp(saved_scheme, &VIE_GUID_HIGH_PERF, sizeof(GUID)) != 0) {
+                        if (fnPowerSet(NULL, &VIE_GUID_HIGH_PERF) == ERROR_SUCCESS) {
+                            power_changed = 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    HMODULE hAvrt = LoadLibraryW(L"avrt.dll");
+    HANDLE hMmcss = NULL;
+    PFN_AvRevertMmThreadCharacteristics fnAvRevert = NULL;
+    if (hAvrt) {
+        PFN_AvSetMmThreadCharacteristicsW fnAvSet =
+            (PFN_AvSetMmThreadCharacteristicsW)(void*)GetProcAddress(hAvrt, "AvSetMmThreadCharacteristicsW");
+        fnAvRevert =
+            (PFN_AvRevertMmThreadCharacteristics)(void*)GetProcAddress(hAvrt, "AvRevertMmThreadCharacteristics");
+        if (fnAvSet) {
+            DWORD task_idx = 0;
+            hMmcss = fnAvSet(L"Games", &task_idx);
+        }
+    }
+
+    int timer_active = 0;
+    int nt_timer_active = 0;
+    PFN_NtSetTimerResolution fnSetTimerRes = NULL;
+    if (timer_1ms) {
+        if (timeBeginPeriod(1) == TIMERR_NOERROR) {
+            timer_active = 1;
+        }
+        HMODULE hNtdll = GetModuleHandleW(L"ntdll.dll");
+        if (hNtdll) {
+            fnSetTimerRes = (PFN_NtSetTimerResolution)(void*)GetProcAddress(hNtdll, "NtSetTimerResolution");
+            if (fnSetTimerRes) {
+                ULONG actualRes = 0;
+                if (fnSetTimerRes(5000, TRUE, &actualRes) == 0) {
+                    nt_timer_active = 1;
+                }
+            }
+        }
+    }
+
+    if (wait_until_exit && hGame) {
+        WaitForSingleObject(hGame, INFINITE);
+    }
+
+    if (nt_timer_active && fnSetTimerRes) {
+        ULONG actualRes = 0;
+        fnSetTimerRes(5000, FALSE, &actualRes);
+    }
+    if (timer_active) {
+        timeEndPeriod(1);
+    }
+    if (power_changed && fnPowerSet && saved_scheme) {
+        fnPowerSet(NULL, saved_scheme);
+    }
+    if (saved_scheme) {
+        LocalFree(saved_scheme);
+    }
+    if (hPowr) {
+        FreeLibrary(hPowr);
+    }
+    if (hMmcss && fnAvRevert) {
+        fnAvRevert(hMmcss);
+    }
+    if (hAvrt) {
+        FreeLibrary(hAvrt);
+    }
+    if (hGame) {
+        CloseHandle(hGame);
+    }
+    return 0;
+}
+
+#else /* POSIX */
+#include <sys/resource.h>
+#include <unistd.h>
+#include <signal.h>
+
+VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
+    if (!out_info) return -1;
+    memset(out_info, 0, sizeof(*out_info));
+    out_info->game_pid = game_pid;
+    return 0;
+}
+
+VIE_API int vie_set_gpu_high_perf(const char* exe_path) {
+    (void)exe_path;
+    return 0;
+}
+
+VIE_API int vie_set_disable_fso(const char* exe_path) {
+    (void)exe_path;
+    return 0;
+}
+
+VIE_API int vie_trim_process_memory(uint32_t pid) {
+    (void)pid;
+    return 0;
+}
+
+VIE_API int vie_optimize_game_process(
+    uint32_t game_pid,
+    int high_priority,
+    int pin_pcores,
+    int timer_1ms,
+    int power_high,
+    const char* trim_pids_csv_arg,
+    int wait_until_exit
+) {
+    (void)pin_pcores;
+    (void)timer_1ms;
+    (void)power_high;
+    (void)trim_pids_csv_arg;
+
+    if (game_pid > 0 && high_priority) {
+        setpriority(PRIO_PROCESS, (id_t)game_pid, -5);
+    }
+    if (wait_until_exit && game_pid > 0) {
+        while (kill((pid_t)game_pid, 0) == 0) {
+            sleep(2);
+        }
+    }
+    return 0;
+}
+#endif

@@ -1,0 +1,72 @@
+name: Build & Release Vie Launcher
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win
+            pack_cmd: npx electron-builder --win --x64
+          - os: ubuntu-latest
+            platform: linux
+            pack_cmd: npx electron-builder --linux AppImage
+          - os: macos-latest
+            platform: mac
+            pack_cmd: npx electron-builder --mac dmg
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build C11 native boost core
+        run: python tools/build_native.py
+
+      - name: Build branding icons
+        run: python tools/build_branding.py
+
+      - name: Typecheck & build app
+        run: npm run build
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Package installer
+        run: ${{ matrix.pack_cmd }}
+
+      - name: Generate SHA256SUMS
+        shell: bash
+        run: |
+          cd release
+          sha256sum * > SHA256SUMS-${{ matrix.platform }}.txt || shasum -a 256 * > SHA256SUMS-${{ matrix.platform }}.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vie-launcher-${{ matrix.platform }}
+          path: release/*
