@@ -268,7 +268,7 @@ export async function detectJavaRuntimes(): Promise<JavaRuntimeInfo[]> {
           'C:\\Program Files\\Zulu',
           'C:\\Program Files\\Microsoft',
         ]
-      : ['/usr/lib/jvm', '/Library/Java/JavaVirtualMachines'];
+      : ['/usr/lib/jvm', '/Library/Java/JavaVirtualMachines', '/opt/homebrew/opt', '/usr/local/opt'];
 
   for (const root of scanRoots) {
     if (!fs.existsSync(root)) continue;
@@ -643,6 +643,10 @@ export async function launchInstance(
       }
     }
     const jvmArgs = synthesizeJvmArgs(hw, effectiveBoost, javaInfo.majorVersion);
+
+    if (process.platform === 'darwin') {
+      jvmArgs.unshift('-XstartOnFirstThread');
+    }
 
     if (account.type === 'authlib' && account.authServerUrl) {
       const injectorJar = await ensureAuthlibInjectorJar(sharedDir);

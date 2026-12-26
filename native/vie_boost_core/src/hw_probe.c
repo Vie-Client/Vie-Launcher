@@ -154,6 +154,8 @@ VIE_API int vie_probe_hardware(VieHardwareInfo* out_info) {
 #include <unistd.h>
 #if defined(__APPLE__)
 #include <sys/sysctl.h>
+#include <mach/mach.h>
+#include <mach/mach_host.h>
 #endif
 
 VIE_API int vie_probe_hardware(VieHardwareInfo* out_info) {
@@ -175,8 +177,48 @@ VIE_API int vie_probe_hardware(VieHardwareInfo* out_info) {
         out_info->total_ram_mb = mem_bytes / (1024ULL * 1024ULL);
         out_info->avail_ram_mb = out_info->total_ram_mb / 2;
     }
+
+    int32_t phys_cpu = 0;
+    sz = sizeof(phys_cpu);
+    if (sysctlbyname("hw.physicalcpu", &phys_cpu, &sz, NULL, 0) == 0 && phys_cpu > 0) {
+        out_info->physical_cores = phys_cpu;
+    }
+
+    int32_t p_cores = 0;
+    int32_t e_cores = 0;
+    sz = sizeof(p_cores);
+    int has_p = (sysctlbyname("hw.perflevel0.physicalcpu", &p_cores, &sz, NULL, 0) == 0 && p_cores > 0);
+    sz = sizeof(e_cores);
+    int has_e = (sysctlbyname("hw.perflevel1.physicalcpu", &e_cores, &sz, NULL, 0) == 0 && e_cores > 0);
+    if (has_p) {
+        out_info->p_core_count = p_cores;
+        out_info->e_core_count = has_e ? e_cores : 0;
+        out_info->is_hybrid_cpu = has_e ? 1 : 0;
+    } else {
+        out_info->p_core_count = out_info->physical_cores;
+    }
+
+    vm_size_t page_size = 4096;
+    host_page_size(mach_host_self(), &page_size);
+    vm_statistics64_data_t vm_stat;
+    mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm_stat, &count) == KERN_SUCCESS) {
+        uint64_t avail_bytes = ((uint64_t)vm_stat.free_count + (uint64_t)vm_stat.inactive_count) * (uint64_t)page_size;
+        out_info->avail_ram_mb = avail_bytes / (1024ULL * 1024ULL);
+    }
+
+    char brand[128] = {0};
+    sz = sizeof(brand) - 1;
+    if (sysctlbyname("machdep.cpu.brand_string", brand, &sz, NULL, 0) == 0 && brand[0] != '\0') {
+        if (strstr(brand, "Apple") != NULL) {
+            snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "%s Metal GPU", brand);
+        } else {
+            snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "macOS Metal GPU (%s)", brand);
+        }
+    } else {
+        snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "Apple Metal GPU");
+    }
     snprintf(out_info->os_name, sizeof(out_info->os_name), "macOS");
-    snprintf(out_info->gpu_name, sizeof(out_info->gpu_name), "Apple Metal GPU");
 #else
     FILE* fp = fopen("/proc/meminfo", "r");
     if (fp) {

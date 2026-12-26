@@ -15,7 +15,8 @@
     "build": "npm run typecheck && npm run build:electron && npm run build:renderer",
     "start": "electron .",
     "test": "vitest run",
-    "pack:win": "npm run build:native && npm run build:branding && npm run build && electron-builder --win --x64"
+    "pack:win": "npm run build:native && npm run build:branding && npm run build && electron-builder --win --x64",
+    "pack:mac": "npm run build && electron-builder --mac --publish never"
   },
   "dependencies": {
     "@types/three": "^0.188.0",
@@ -87,6 +88,28 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "artifactName": "Vie-Launcher-Setup-${version}-x64.exe"
+    },
+    "mac": {
+      "category": "public.app-category.games",
+      "icon": "assets/icon.png",
+      "artifactName": "Vie-Launcher-${version}-${arch}.${ext}",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["arm64", "x64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["arm64", "x64"]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "native/dist/macos-${arch}",
+          "to": "native/macos-${arch}",
+          "filter": ["**/*"]
+        }
+      ]
     }
   }
 }

@@ -369,11 +369,65 @@ VIE_API int vie_optimize_game_process(
 #include <sys/resource.h>
 #include <unistd.h>
 #include <signal.h>
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#include <mach/mach.h>
+#include <mach/mach_host.h>
+#include <libproc.h>
+#endif
 
 VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
     if (!out_info) return -1;
     memset(out_info, 0, sizeof(*out_info));
     out_info->game_pid = game_pid;
+
+#if defined(__APPLE__)
+    uint64_t mem_bytes = 0;
+    size_t sz = sizeof(mem_bytes);
+    if (sysctlbyname("hw.memsize", &mem_bytes, &sz, NULL, 0) == 0) {
+        out_info->total_ram_mb = mem_bytes / (1024ULL * 1024ULL);
+    }
+
+    vm_size_t page_size = 4096;
+    host_page_size(mach_host_self(), &page_size);
+    vm_statistics64_data_t vm_stat;
+    mach_msg_type_number_t vm_count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm_stat, &vm_count) == KERN_SUCCESS) {
+        uint64_t avail_bytes = ((uint64_t)vm_stat.free_count + (uint64_t)vm_stat.inactive_count) * (uint64_t)page_size;
+        out_info->avail_ram_mb = avail_bytes / (1024ULL * 1024ULL);
+        if (out_info->total_ram_mb >= out_info->avail_ram_mb) {
+            out_info->used_ram_mb = out_info->total_ram_mb - out_info->avail_ram_mb;
+        }
+    }
+
+    host_cpu_load_info_data_t cpu1, cpu2;
+    mach_msg_type_number_t ccount = HOST_CPU_LOAD_INFO_COUNT;
+    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&cpu1, &ccount) == KERN_SUCCESS) {
+        usleep(60000);
+        ccount = HOST_CPU_LOAD_INFO_COUNT;
+        if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&cpu2, &ccount) == KERN_SUCCESS) {
+            uint64_t user_d = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_USER] - cpu1.cpu_ticks[CPU_STATE_USER]);
+            uint64_t sys_d  = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_SYSTEM] - cpu1.cpu_ticks[CPU_STATE_SYSTEM]);
+            uint64_t nice_d = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_NICE] - cpu1.cpu_ticks[CPU_STATE_NICE]);
+            uint64_t idle_d = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_IDLE] - cpu1.cpu_ticks[CPU_STATE_IDLE]);
+            uint64_t total_d = user_d + sys_d + nice_d + idle_d;
+            if (total_d > 0) {
+                out_info->cpu_load_pct = (double)(total_d - idle_d) * 100.0 / (double)total_d;
+                if (out_info->cpu_load_pct < 0.0) out_info->cpu_load_pct = 0.0;
+                if (out_info->cpu_load_pct > 100.0) out_info->cpu_load_pct = 100.0;
+            }
+        }
+    }
+
+    if (game_pid > 0) {
+        struct proc_taskinfo ti;
+        memset(&ti, 0, sizeof(ti));
+        int ret = proc_pidinfo((int)game_pid, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
+        if (ret == (int)sizeof(ti)) {
+            out_info->game_ram_mb = (uint64_t)(ti.pti_resident_size / (1024ULL * 1024ULL));
+        }
+    }
+#endif
     return 0;
 }
 
