@@ -238,9 +238,24 @@ function createMainWindow(): void {
           const sImg = await mainWindow!.webContents.capturePage();
           fs.writeFileSync(path.join(captureDir, fname), sImg.toPNG());
         }
-        await mainWindow!.webContents.executeJavaScript('window.__vieShowSplash?.(false, false, null)');
 
-        console.log(`[CAPTURE_OK] Saved ${pages.length + 5 + splashFrames.length} screenshots to ${captureDir}`);
+        // Capture live Spatial Vacuum Inhale -> Main Screen Window Pop transition!
+        await mainWindow!.webContents.executeJavaScript(
+          'window.__vieSetPage?.("home"); window.__vieShowSplash?.(true, false, null)',
+        );
+        await new Promise((r) => setTimeout(r, 380));
+        await mainWindow!.webContents.executeJavaScript(
+          '(document.querySelector("[role=\\"button\\"]") || document.body).click()',
+        );
+        await new Promise((r) => setTimeout(r, 185));
+        const inhaleImg = await mainWindow!.webContents.capturePage();
+        fs.writeFileSync(path.join(captureDir, 'transition-inhale.png'), inhaleImg.toPNG());
+        await new Promise((r) => setTimeout(r, 185));
+        const popImg = await mainWindow!.webContents.capturePage();
+        fs.writeFileSync(path.join(captureDir, 'transition-pop.png'), popImg.toPNG());
+        await new Promise((r) => setTimeout(r, 650));
+
+        console.log(`[CAPTURE_OK] Saved ${pages.length + 7 + splashFrames.length} screenshots to ${captureDir}`);
         app.exit(0);
       } catch (err) {
         console.error('[CAPTURE_FAIL]', err);

@@ -243,6 +243,73 @@ class VieSoundEngine {
     }
   }
 
+  public playSplashInhalePop(): void {
+    const ctx = this.getContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const inhaleDur = 0.295;
+      const popTime = now + 0.312; // 17ms vacuum silence gap before pop!
+
+      // 1. Reverse-envelope vacuum air-intake whoosh (rising bandpass 220Hz -> 2400Hz)
+      const sampleCount = Math.max(64, Math.floor(ctx.sampleRate * inhaleDur));
+      const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+      const ch = buffer.getChannelData(0);
+      for (let i = 0; i < sampleCount; i++) {
+        const u = i / sampleCount;
+        // Accelerating suction envelope peaking right before vacuum cutoff
+        const env = Math.pow(u, 2.35) * (1 - Math.pow(u, 18));
+        ch[i] = (Math.random() * 2 - 1) * env;
+      }
+      const noiseSrc = ctx.createBufferSource();
+      noiseSrc.buffer = buffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(220, now);
+      bp.frequency.exponentialRampToValueAtTime(2450, now + inhaleDur);
+      bp.Q.setValueAtTime(2.0, now);
+      bp.Q.linearRampToValueAtTime(4.6, now + inhaleDur);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(this.gainScale(0.14), now);
+      nGain.gain.setValueAtTime(0.0001, now + inhaleDur);
+
+      noiseSrc.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(ctx.destination);
+      noiseSrc.start(now);
+
+      // 2. Sub-harmonic inward pull (82Hz -> 295Hz tightening into singularity)
+      const pullOsc = ctx.createOscillator();
+      const pullGain = ctx.createGain();
+      pullOsc.type = 'sine';
+      pullOsc.frequency.setValueAtTime(82, now);
+      pullOsc.frequency.exponentialRampToValueAtTime(295, now + inhaleDur);
+      pullGain.gain.setValueAtTime(0.0001, now);
+      pullGain.gain.exponentialRampToValueAtTime(this.gainScale(0.105), now + inhaleDur - 0.015);
+      pullGain.gain.linearRampToValueAtTime(0.0001, now + inhaleDur);
+      pullOsc.connect(pullGain);
+      pullGain.connect(ctx.destination);
+      pullOsc.start(now);
+      pullOsc.stop(now + inhaleDur + 0.01);
+
+      // 3. Singularity Window Pop (punchy sub-drop + staggered glass window detents + golden chord bloom)
+      this.playTone(195, 56, 0.16, 0.16, 'sine', 0.312, 620);
+      this.playTone(1480, 620, 0.042, 0.085, 'triangle', 0.312, 3400);
+      // Staggered micro-detents as main screen windows pop outward into place
+      this.playTone(880, 1174.66, 0.055, 0.05, 'sine', 0.352, 3600);
+      this.playTone(1046.5, 1318.5, 0.06, 0.042, 'sine', 0.392, 3800);
+      // Warm golden harmonic bloom
+      this.playTone(523.25, 523.25, 0.42, 0.065, 'sine', 0.32, 3200);
+      this.playTone(659.25, 659.25, 0.46, 0.048, 'sine', 0.345, 3400);
+      this.playTone(783.99, 783.99, 0.52, 0.042, 'triangle', 0.37, 3600);
+      void popTime;
+    } catch {
+      // Non-fatal
+    }
+  }
+
   public playDragonIntroPhase(phase: 'ascend' | 'stop' | 'orbit' | 'coil' | 'impact' | 'reveal'): void {
     if (this.theme === 'off' || this.volume <= 0.01) return;
     if (phase === 'ascend' || phase === 'coil') {

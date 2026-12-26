@@ -69,6 +69,9 @@ export function App() {
   });
   const [splashForceDragon, setSplashForceDragon] = useState(false);
   const [splashSeekSec, setSplashSeekSec] = useState<number | null>(null);
+  const [revealStage, setRevealStage] = useState<'idle' | 'inhale' | 'pop'>('idle');
+  const [popEpoch, setPopEpoch] = useState(0);
+  const revealTimerRef = useRef<number | null>(null);
   const [launchOverlayMinimized, setLaunchOverlayMinimized] = useState(false);
   const [previewLaunchOverlay, setPreviewLaunchOverlay] = useState(false);
   const [sceneId, setSceneId] = useState<WorldSceneId>(() => {
@@ -207,6 +210,20 @@ export function App() {
   const activeInstance = instances.find((i) => i.id === selectedInstanceId) ?? instances[0] ?? null;
   const language = settings?.language ?? 'vi';
   const reduceMotion = Boolean(settings?.reduceMotion);
+  const shellPopSpring = {
+    type: 'spring' as const,
+    stiffness: 410,
+    damping: 26,
+    mass: 0.82,
+  };
+
+  useEffect(() => {
+    return () => {
+      if (revealTimerRef.current !== null) {
+        window.clearTimeout(revealTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const api = window.vieLauncher;
@@ -480,37 +497,83 @@ export function App() {
         </div>
 
         <div className="relative z-10 flex h-screen flex-col overflow-hidden">
-        <TitleBar
-          accounts={accounts}
-          activeAccount={activeAccount}
-          language={language}
-          soundMuted={(settings?.soundTheme ?? 'apple') === 'off'}
-          onToggleSound={() => {
-            const nextTheme = (settings?.soundTheme ?? 'apple') === 'off' ? 'apple' : 'off';
-            soundEngine.configure(nextTheme, settings?.soundVolume ?? 0.55);
-            if (nextTheme !== 'off') soundEngine.playToggle(true);
-            void handleUpdateSettings({ soundTheme: nextTheme });
-          }}
-          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
-          onToggleLanguage={() => void handleToggleLanguage()}
-          onSelectAccount={(id) =>
-            void window.vieLauncher.setActiveAccount(id).then(setAccounts)
+        <motion.div
+          animate={
+            reduceMotion || revealStage === 'idle'
+              ? {}
+              : revealStage === 'inhale'
+                ? { y: 42, scale: 0.86, opacity: 0 }
+                : { y: 0, scale: 1, opacity: 1 }
           }
-          onOpenAddAccount={() => setAddAccountOpen(true)}
-          onManageAccounts={() => setActivePage('accounts')}
-        />
+          transition={
+            revealStage === 'inhale'
+              ? { duration: 0.28, ease: [0.55, 0, 0.95, 0.3] }
+              : { ...shellPopSpring, delay: 0.065 }
+          }
+          className="relative z-40 shrink-0"
+        >
+          <TitleBar
+            accounts={accounts}
+            activeAccount={activeAccount}
+            language={language}
+            soundMuted={(settings?.soundTheme ?? 'apple') === 'off'}
+            onToggleSound={() => {
+              const nextTheme = (settings?.soundTheme ?? 'apple') === 'off' ? 'apple' : 'off';
+              soundEngine.configure(nextTheme, settings?.soundVolume ?? 0.55);
+              if (nextTheme !== 'off') soundEngine.playToggle(true);
+              void handleUpdateSettings({ soundTheme: nextTheme });
+            }}
+            onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+            onToggleLanguage={() => void handleToggleLanguage()}
+            onSelectAccount={(id) =>
+              void window.vieLauncher.setActiveAccount(id).then(setAccounts)
+            }
+            onOpenAddAccount={() => setAddAccountOpen(true)}
+            onManageAccounts={() => setActivePage('accounts')}
+          />
+        </motion.div>
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <Sidebar
-            activePage={activePage}
-            onSelectPage={setActivePage}
-            hw={hw}
-            instanceCount={instances.length}
-            accountCount={accounts.length}
-          />
+          <motion.div
+            animate={
+              reduceMotion || revealStage === 'idle'
+                ? {}
+                : revealStage === 'inhale'
+                  ? { x: 112, y: 10, scale: 0.78, opacity: 0 }
+                  : { x: 0, y: 0, scale: 1, opacity: 1 }
+            }
+            transition={
+              revealStage === 'inhale'
+                ? { duration: 0.28, ease: [0.55, 0, 0.95, 0.3] }
+                : { ...shellPopSpring, delay: 0.035 }
+            }
+            className="flex shrink-0 origin-right"
+          >
+            <Sidebar
+              activePage={activePage}
+              onSelectPage={setActivePage}
+              hw={hw}
+              instanceCount={instances.length}
+              accountCount={accounts.length}
+            />
+          </motion.div>
 
           <div className="relative flex min-w-0 flex-1 flex-col overflow-hidden">
-            <main className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+            <motion.main
+              animate={
+                reduceMotion || revealStage === 'idle'
+                  ? {}
+                  : revealStage === 'inhale'
+                    ? { scale: 0.64, opacity: 0, y: 16 }
+                    : { scale: 1, opacity: 1, y: 0 }
+              }
+              transition={
+                revealStage === 'inhale'
+                  ? { duration: 0.28, ease: [0.55, 0, 0.95, 0.3] }
+                  : { ...shellPopSpring, delay: 0 }
+              }
+              className="min-h-0 flex-1 origin-center overflow-y-auto px-6 py-4"
+            >
               <PageErrorBoundary resetKey={`${activePage}:${language}`}>
                 <motion.div
                   key={activePage}
@@ -530,6 +593,8 @@ export function App() {
                       isGameRunning={runningInstanceId !== null}
                       sceneId={sceneId}
                       onSelectScene={handleSelectScene}
+                      popStage={revealStage}
+                      popEpoch={popEpoch}
                       vieSession={vieSession}
                       vieInstalled={vieInstalled}
                       vieBusy={vieBusy}
@@ -677,7 +742,7 @@ export function App() {
                   )}
                 </motion.div>
               </PageErrorBoundary>
-            </main>
+            </motion.main>
 
             <AnimatePresence>
               {showLaunchOverlay && (
@@ -697,18 +762,34 @@ export function App() {
               )}
             </AnimatePresence>
 
-            <LaunchDock
-              instances={instances}
-              selectedInstanceId={selectedInstanceId}
-              onSelectInstance={setSelectedInstanceId}
-              onOpenCreateInstance={() => setCreateInstanceOpen(true)}
-              onOpenBoost={() => setActivePage('boost')}
-              settings={settings}
-              launchProgress={launchProgress}
-              runningInstanceId={runningInstanceId}
-              onPlay={() => void handlePlay()}
-              onStop={() => void handleStop()}
-            />
+            <motion.div
+              animate={
+                reduceMotion || revealStage === 'idle'
+                  ? {}
+                  : revealStage === 'inhale'
+                    ? { y: -56, scale: 0.84, opacity: 0 }
+                    : { y: 0, scale: 1, opacity: 1 }
+              }
+              transition={
+                revealStage === 'inhale'
+                  ? { duration: 0.28, ease: [0.55, 0, 0.95, 0.3] }
+                  : { ...shellPopSpring, delay: 0.05 }
+              }
+              className="relative z-30 shrink-0 origin-top"
+            >
+              <LaunchDock
+                instances={instances}
+                selectedInstanceId={selectedInstanceId}
+                onSelectInstance={setSelectedInstanceId}
+                onOpenCreateInstance={() => setCreateInstanceOpen(true)}
+                onOpenBoost={() => setActivePage('boost')}
+                settings={settings}
+                launchProgress={launchProgress}
+                runningInstanceId={runningInstanceId}
+                onPlay={() => void handlePlay()}
+                onStop={() => void handleStop()}
+              />
+            </motion.div>
           </div>
         </div>
 
@@ -813,6 +894,22 @@ export function App() {
             </motion.div>
           )}
         </AnimatePresence>
+        {/* Golden Singularity Pop Shockwave Burst when Main Screen Windows pop out! */}
+        <AnimatePresence>
+          {revealStage === 'pop' && !reduceMotion && (
+            <motion.div
+              key={`pop-shockwave-${popEpoch}`}
+              aria-hidden="true"
+              initial={{ opacity: 0.9, scale: 0.05 }}
+              animate={{ opacity: 0, scale: 2.45 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
+              style={{ marginBottom: '3%' }}
+              className="pointer-events-none fixed inset-0 z-[95] m-auto h-72 w-72 rounded-full border-2 border-[#FFD670]/75 shadow-[0_0_90px_24px_rgba(245,184,65,0.38)]"
+            />
+          )}
+        </AnimatePresence>
+
         <AnimatePresence>
           {showSplash && (
             <LauncherSplash
@@ -820,9 +917,27 @@ export function App() {
               reduceMotion={reduceMotion}
               forceDragonMode={splashForceDragon}
               seekTimeSec={splashSeekSec}
+              onInhaleStart={() => {
+                if (reduceMotion) return;
+                if (revealTimerRef.current !== null) {
+                  window.clearTimeout(revealTimerRef.current);
+                }
+                setRevealStage('inhale');
+              }}
               onDone={() => {
                 setSplashSeekSec(null);
                 setShowSplash(false);
+                if (!reduceMotion) {
+                  setPopEpoch((n) => n + 1);
+                  setRevealStage('pop');
+                  if (revealTimerRef.current !== null) {
+                    window.clearTimeout(revealTimerRef.current);
+                  }
+                  revealTimerRef.current = window.setTimeout(() => {
+                    setRevealStage('idle');
+                    revealTimerRef.current = null;
+                  }, 880);
+                }
               }}
             />
           )}

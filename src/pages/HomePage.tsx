@@ -51,6 +51,8 @@ interface HomePageProps {
   isGameRunning?: boolean;
   sceneId: WorldSceneId;
   onSelectScene: (next: WorldSceneId) => void;
+  popStage?: 'idle' | 'inhale' | 'pop';
+  popEpoch?: number;
   vieSession?: VieClientSession;
   vieInstalled?: VieInstalledModInfo;
   vieBusy?: boolean;
@@ -76,6 +78,8 @@ export function HomePage({
   isGameRunning = false,
   sceneId,
   onSelectScene,
+  popStage = 'idle',
+  popEpoch = 0,
   vieSession,
   vieInstalled,
   vieBusy = false,
@@ -144,15 +148,33 @@ export function HomePage({
   ];
 
   const ease = [0.22, 1, 0.36, 1] as const;
+  const isInhaling = !reduceMotion && popStage === 'inhale';
+  const isPopping = !reduceMotion && popStage === 'pop';
+  const popSpring = {
+    type: 'spring' as const,
+    stiffness: 420,
+    damping: 25,
+    mass: 0.82,
+  };
 
   return (
-    <div className="flex min-h-full flex-col gap-3.5">
+    <div key={`home-pop-${popEpoch}`} className="flex min-h-full flex-col gap-3.5">
       {/* Top Real In-Game Minecraft Shader Hero Stage */}
       <motion.section
-        initial={reduceMotion ? false : { opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease }}
-        className="relative flex min-h-[308px] flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#0D0D12] shadow-[0_18px_42px_-24px_rgba(0,0,0,0.85)] md:flex-row"
+        initial={
+          reduceMotion
+            ? false
+            : isPopping
+              ? { opacity: 0.15, y: 54, scale: 0.72 }
+              : { opacity: 0, y: 12 }
+        }
+        animate={
+          isInhaling
+            ? { opacity: 0, y: 64, scale: 0.68 }
+            : { opacity: 1, y: 0, scale: 1 }
+        }
+        transition={isPopping ? { ...popSpring, delay: 0.01 } : { duration: 0.32, ease }}
+        className="relative flex min-h-[308px] origin-center flex-col overflow-hidden rounded-2xl border border-white/[0.10] bg-[#0D0D12] shadow-[0_18px_42px_-24px_rgba(0,0,0,0.85)] md:flex-row"
       >
         {/* Animated Real Minecraft Shader Screenshot Banner (Mellow / Miniature MIT) */}
         <MinecraftShaderBanner
@@ -417,10 +439,20 @@ export function HomePage({
       {/* Bottom 2-Col Operational Deck */}
       <div className="grid flex-1 grid-cols-1 gap-4 lg:grid-cols-12">
         <motion.div
-          initial={reduceMotion ? false : { opacity: 0, y: 14 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.14, duration: 0.34, ease }}
-          className="min-w-0 lg:col-span-7"
+          initial={
+            reduceMotion
+              ? false
+              : isPopping
+                ? { opacity: 0.1, x: 76, y: -44, scale: 0.72 }
+                : { opacity: 0, y: 14 }
+          }
+          animate={
+            isInhaling
+              ? { opacity: 0, x: 84, y: -52, scale: 0.68 }
+              : { opacity: 1, x: 0, y: 0, scale: 1 }
+          }
+          transition={isPopping ? { ...popSpring, delay: 0.055 } : { delay: 0.14, duration: 0.34, ease }}
+          className="min-w-0 origin-top-right lg:col-span-7"
         >
           <RecentServersPanel
             instances={instances}
@@ -430,9 +462,25 @@ export function HomePage({
           />
         </motion.div>
 
+        <motion.div
+          initial={
+            reduceMotion
+              ? false
+              : isPopping
+                ? { opacity: 0.1, x: -76, y: -44, scale: 0.72 }
+                : false
+          }
+          animate={
+            isInhaling
+              ? { opacity: 0, x: -84, y: -52, scale: 0.68 }
+              : { opacity: 1, x: 0, y: 0, scale: 1 }
+          }
+          transition={isPopping ? { ...popSpring, delay: 0.085 } : { duration: 0.28, ease }}
+          className="flex origin-top-left lg:col-span-5"
+        >
         <InteractiveGlassCard
           reduceMotion={reduceMotion}
-          className="panel flex flex-col justify-between rounded-xl p-4 lg:col-span-5"
+          className="panel flex w-full flex-col justify-between rounded-xl p-4"
         >
           <div className="relative z-20">
             <div className="flex items-center justify-between gap-2">
@@ -605,6 +653,7 @@ export function HomePage({
             </motion.button>
           </div>
         </InteractiveGlassCard>
+        </motion.div>
       </div>
     </div>
   );
