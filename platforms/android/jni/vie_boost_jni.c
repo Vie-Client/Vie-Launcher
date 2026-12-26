@@ -1,11 +1,13 @@
 #include <jni.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <sys/resource.h>
+#include <unistd.h>
 #include "vie_boost.h"
 
 /*
  * Android NDK (API 24+, arm64-v8a, 16KB page-aligned) JNI bridge for Vie Launcher Mobile.
- * Uses RegisterNatives inside JNI_OnLoad so only JNI_OnLoad is exported.
+ * Uses RegisterNatives inside JNI_OnLoad with -fvisibility=hidden so ONLY JNI_OnLoad is exported.
  */
 static jstring jni_probe_hardware_json(JNIEnv* env, jclass clazz) {
     (void)clazz;
@@ -25,6 +27,33 @@ static jstring jni_probe_hardware_json(JNIEnv* env, jclass clazz) {
     return (*env)->NewStringUTF(env, buf);
 }
 
+static jstring jni_sample_telemetry_json(JNIEnv* env, jclass clazz) {
+    (void)clazz;
+    VieTelemetry tm;
+    if (vie_sample_telemetry((uint32_t)getpid(), &tm) != 0) {
+        return (*env)->NewStringUTF(env, "{\"ok\":false}");
+    }
+    char buf[512];
+    snprintf(
+        buf, sizeof(buf),
+        "{\"ok\":true,\"cpuLoadPct\":%.2f,\"totalRamMb\":%llu,\"availRamMb\":%llu,\"usedRamMb\":%llu,\"gameRamMb\":%llu,\"gamePid\":%u}",
+        tm.cpu_load_pct,
+        (unsigned long long)tm.total_ram_mb,
+        (unsigned long long)tm.avail_ram_mb,
+        (unsigned long long)tm.used_ram_mb,
+        (unsigned long long)tm.game_ram_mb,
+        tm.game_pid
+    );
+    return (*env)->NewStringUTF(env, buf);
+}
+
+static jint jni_boost_current_thread(JNIEnv* env, jclass clazz, jint high_prio) {
+    (void)env;
+    (void)clazz;
+    int nice_val = high_prio ? -6 : 0;
+    return (jint)setpriority(PRIO_PROCESS, 0, nice_val);
+}
+
 static jstring jni_sha1_file(JNIEnv* env, jclass clazz, jstring jpath) {
     (void)clazz;
     if (!jpath) return NULL;
@@ -39,6 +68,8 @@ static jstring jni_sha1_file(JNIEnv* env, jclass clazz, jstring jpath) {
 
 static const JNINativeMethod kMethods[] = {
     { "nativeProbeHardwareJson", "()Ljava/lang/String;", (void*)jni_probe_hardware_json },
+    { "nativeSampleTelemetryJson", "()Ljava/lang/String;", (void*)jni_sample_telemetry_json },
+    { "nativeBoostCurrentThread", "(I)I", (void*)jni_boost_current_thread },
     { "nativeSha1File", "(Ljava/lang/String;)Ljava/lang/String;", (void*)jni_sha1_file },
 };
 

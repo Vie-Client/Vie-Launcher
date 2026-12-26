@@ -1,3 +1,6 @@
+#if !defined(_WIN32) && defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
 #include "vie_boost.h"
 
 #include <stdio.h>
@@ -369,11 +372,77 @@ VIE_API int vie_optimize_game_process(
 #include <sys/resource.h>
 #include <unistd.h>
 #include <signal.h>
+#if defined(__linux__)
+static int read_proc_stat_cpu(unsigned long long* out_total, unsigned long long* out_idle) {
+    FILE* fp = fopen("/proc/stat", "r");
+    if (!fp) return -1;
+    char line[512];
+    int ok = -1;
+    if (fgets(line, sizeof(line), fp)) {
+        unsigned long long user = 0, nice = 0, sys = 0, idle = 0, iowait = 0, irq = 0, softirq = 0, steal = 0;
+        int n = sscanf(line, "cpu  %llu %llu %llu %llu %llu %llu %llu %llu",
+                       &user, &nice, &sys, &idle, &iowait, &irq, &softirq, &steal);
+        if (n >= 4) {
+            *out_idle = idle + iowait;
+            *out_total = user + nice + sys + idle + iowait + irq + softirq + steal;
+            ok = 0;
+        }
+    }
+    fclose(fp);
+    return ok;
+}
+#endif
 
 VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
     if (!out_info) return -1;
     memset(out_info, 0, sizeof(*out_info));
     out_info->game_pid = game_pid;
+
+#if defined(__linux__)
+    FILE* fp = fopen("/proc/meminfo", "r");
+    if (fp) {
+        char line[256];
+        while (fgets(line, sizeof(line), fp)) {
+            unsigned long long kb = 0;
+            if (sscanf(line, "MemTotal: %llu kB", &kb) == 1) {
+                out_info->total_ram_mb = kb / 1024ULL;
+            } else if (sscanf(line, "MemAvailable: %llu kB", &kb) == 1) {
+                out_info->avail_ram_mb = kb / 1024ULL;
+            }
+        }
+        fclose(fp);
+        if (out_info->total_ram_mb >= out_info->avail_ram_mb) {
+            out_info->used_ram_mb = out_info->total_ram_mb - out_info->avail_ram_mb;
+        }
+    }
+
+    unsigned long long tot1 = 0, idle1 = 0, tot2 = 0, idle2 = 0;
+    if (read_proc_stat_cpu(&tot1, &idle1) == 0) {
+        usleep(45000);
+        if (read_proc_stat_cpu(&tot2, &idle2) == 0 && tot2 > tot1) {
+            unsigned long long dt = tot2 - tot1;
+            unsigned long long di = (idle2 >= idle1) ? (idle2 - idle1) : 0;
+            out_info->cpu_load_pct = (double)(dt - di) * 100.0 / (double)dt;
+            if (out_info->cpu_load_pct < 0.0) out_info->cpu_load_pct = 0.0;
+            if (out_info->cpu_load_pct > 100.0) out_info->cpu_load_pct = 100.0;
+        }
+    }
+
+    uint32_t target_pid = game_pid > 0 ? game_pid : (uint32_t)getpid();
+    char statm_path[64];
+    snprintf(statm_path, sizeof(statm_path), "/proc/%u/statm", target_pid);
+    FILE* sp = fopen(statm_path, "r");
+    if (sp) {
+        unsigned long long size_pages = 0, rss_pages = 0;
+        if (fscanf(sp, "%llu %llu", &size_pages, &rss_pages) == 2) {
+            long page_sz = sysconf(_SC_PAGESIZE);
+            if (page_sz > 0) {
+                out_info->game_ram_mb = (rss_pages * (unsigned long long)page_sz) / (1024ULL * 1024ULL);
+            }
+        }
+        fclose(sp);
+    }
+#endif
     return 0;
 }
 
