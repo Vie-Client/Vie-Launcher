@@ -216,12 +216,13 @@ function createMainWindow(): void {
         fs.writeFileSync(path.join(captureDir, 'launching.png'), launchImg.toPNG());
         await mainWindow!.webContents.executeJavaScript('window.__viePreviewLaunch?.(false)');
 
-        // Capture 4 deterministic single-dragon sky ascent -> stop -> orbit-logo keyframes (8.8s)
+        // Capture 5 deterministic living spline-skinned dragon keyframes (9.2s)
         const splashFrames: Array<[string, number, number]> = [
-          ['splash-ascend-1.png', 1.6, 300],
-          ['splash-ascend-fast.png', 4.35, 260],
+          ['splash-ascend-1.png', 1.45, 300],
+          ['splash-ascend-fast.png', 4.25, 260],
           ['splash-stop.png', 5.65, 260],
-          ['splash-orbit-logo.png', 7.35, 280],
+          ['splash-orbit-front.png', 7.15, 260],
+          ['splash-orbit-back.png', 8.20, 280],
         ];
         for (const [fname, seekSec, waitMs] of splashFrames) {
           await mainWindow!.webContents.executeJavaScript(`window.__vieShowSplash?.(true, false, ${seekSec})`);
