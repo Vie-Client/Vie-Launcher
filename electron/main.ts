@@ -216,15 +216,23 @@ function createMainWindow(): void {
         fs.writeFileSync(path.join(captureDir, 'launching.png'), launchImg.toPNG());
         await mainWindow!.webContents.executeJavaScript('window.__viePreviewLaunch?.(false)');
 
-        // Capture 4 deterministic 3D Vietnamese Dragon Shatter Splash keyframes
+        // Capture 4 deterministic sculpted 3D Dragon PBR Shatter Splash keyframes (7.0s timeline)
         const splashFrames: Array<[string, number, number]> = [
-          ['splash-coil.png', 0.95, 360],
-          ['splash-tighten.png', 2.08, 280],
-          ['splash-shatter.png', 2.48, 280],
-          ['splash-reveal.png', 3.55, 320],
+          ['splash-coil.png', 0.65, 320],
+          ['splash-tighten.png', 3.45, 260],
+          ['splash-shatter.png', 4.55, 260],
+          ['splash-reveal.png', 6.20, 280],
         ];
         for (const [fname, seekSec, waitMs] of splashFrames) {
           await mainWindow!.webContents.executeJavaScript(`window.__vieShowSplash?.(true, false, ${seekSec})`);
+          // Wait for GLB mesh to load & finish rendering
+          for (let tries = 0; tries < 40; tries++) {
+            const ready = await mainWindow!.webContents.executeJavaScript(
+              'document.querySelector("[data-dragon-loaded=\\"true\\"]") !== null',
+            );
+            if (ready) break;
+            await new Promise((r) => setTimeout(r, 120));
+          }
           await new Promise((r) => setTimeout(r, waitMs));
           const sImg = await mainWindow!.webContents.capturePage();
           fs.writeFileSync(path.join(captureDir, fname), sImg.toPNG());

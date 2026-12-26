@@ -41,10 +41,10 @@ export function LauncherSplash({
 
   useEffect(() => {
     if (isSeeking) {
-      setProgress(Math.round(Math.min(100, Math.max(12, ((seekTimeSec ?? 0) / 4.05) * 100))));
+      setProgress(Math.round(Math.min(100, Math.max(8, ((seekTimeSec ?? 0) / 7.0) * 100))));
       return;
     }
-    const t1 = window.setTimeout(() => setProgress((p) => (p < 72 ? 72 : p)), 480);
+    const t1 = window.setTimeout(() => setProgress((p) => (p < 72 ? 72 : p)), 1200);
     return () => window.clearTimeout(t1);
   }, [isSeeking, seekTimeSec]);
 
@@ -68,7 +68,7 @@ export function LauncherSplash({
   // Hard safety timeout so splash can never hang (suspended during deterministic seek capture)
   useEffect(() => {
     if (isSeeking) return;
-    const guard = window.setTimeout(triggerDone, 4900);
+    const guard = window.setTimeout(triggerDone, 8600);
     return () => window.clearTimeout(guard);
   }, [isSeeking]);
 

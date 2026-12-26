@@ -5,6 +5,7 @@ import path from 'node:path';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  assetsInclude: ['**/*.glb'],
   resolve: {
     alias: {
       '@shared': path.resolve(__dirname, 'shared'),

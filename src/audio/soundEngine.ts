@@ -246,18 +246,18 @@ class VieSoundEngine {
   public playDragonIntroPhase(phase: 'coil' | 'impact' | 'reveal'): void {
     if (this.theme === 'off' || this.volume <= 0.01) return;
     if (phase === 'coil') {
-      this.playTone(110, 240, 0.85, 0.095, 'triangle', 0, 900);
-      this.playTone(165, 330, 0.78, 0.05, 'sine', 0.06, 1200);
-      this.playFilteredClick(0.28, 760, 0.9, 0.05);
+      this.playTone(92, 185, 1.45, 0.085, 'triangle', 0, 720);
+      this.playTone(138, 276, 1.35, 0.048, 'sine', 0.12, 980);
+      this.playFilteredClick(0.38, 620, 0.85, 0.045);
     } else if (phase === 'impact') {
-      this.playFilteredClick(0.06, 3400, 1.4, 0.22);
-      this.playFilteredClick(0.12, 1650, 1.1, 0.16);
-      this.playTone(95, 38, 0.34, 0.24, 'sine', 0, 420);
-      this.playTone(190, 52, 0.18, 0.11, 'triangle', 0, 900);
+      this.playTone(88, 34, 0.48, 0.24, 'sine', 0, 380);
+      this.playTone(176, 48, 0.26, 0.12, 'triangle', 0, 820);
+      this.playFilteredClick(0.08, 3800, 1.6, 0.20);
+      this.playFilteredClick(0.16, 2100, 1.2, 0.15);
     } else if (phase === 'reveal') {
-      this.playTone(440, 440, 0.75, 0.08, 'sine', 0, 3200);
-      this.playTone(659.25, 659.25, 0.72, 0.065, 'sine', 0.045, 3200);
-      this.playTone(880, 880, 0.82, 0.055, 'triangle', 0.09, 3200);
+      this.playTone(392, 392, 0.92, 0.075, 'sine', 0, 2800);
+      this.playTone(587.33, 587.33, 0.88, 0.06, 'sine', 0.065, 2900);
+      this.playTone(783.99, 783.99, 0.96, 0.05, 'triangle', 0.13, 3000);
     }
   }
 
