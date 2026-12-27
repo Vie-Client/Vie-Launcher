@@ -228,7 +228,7 @@ export function LauncherSplash({
           ...(inhaling
             ? {
                 boxShadow:
-                  '0 0 85px 18px rgba(245, 184, 65, 0.55), inset 0 0 45px rgba(255, 212, 112, 0.45)',
+                  '0 0 92px 20px rgba(196, 26, 32, 0.48), 0 0 42px 8px rgba(242, 178, 56, 0.52), inset 0 0 42px rgba(245, 190, 82, 0.40)',
               }
             : {}),
         }}
@@ -341,16 +341,18 @@ export function LauncherSplash({
             initial={{ scale: 2.1, opacity: 0 }}
             animate={{ scale: 0.04, opacity: [0, 0.92, 1] }}
             transition={{ duration: 0.305, ease: [0.55, 0, 0.95, 0.3] }}
-            className="h-72 w-72 rounded-full border-2 border-[#FFD36A]/80 shadow-[0_0_48px_rgba(255,196,68,0.65),inset_0_0_36px_rgba(255,196,68,0.45)]"
+            className="h-72 w-72 rounded-full border-2 border-[#E8B349]/85 shadow-[0_0_56px_rgba(196,26,32,0.58),0_0_28px_rgba(245,184,65,0.55),inset_0_0_34px_rgba(210,38,38,0.42)]"
           />
-          {INHALE_RAYS.map((deg) => (
+          {INHALE_RAYS.map((deg, idx) => (
             <motion.div
               key={deg}
               initial={{ opacity: 0, scaleX: 1.4 }}
               animate={{ opacity: [0, 0.85, 0], scaleX: [1.5, 0.7, 0.05] }}
               transition={{ duration: 0.3, ease: [0.5, 0, 0.95, 0.35] }}
               style={{ transform: `rotate(${deg}deg)` }}
-              className="absolute h-[1.5px] w-[540px] bg-gradient-to-r from-transparent via-[#FFD573] to-transparent"
+              className={`absolute h-[1.5px] w-[540px] bg-gradient-to-r from-transparent ${
+                idx % 2 === 0 ? 'via-[#E8B349]' : 'via-[#D62828]'
+              } to-transparent`}
             />
           ))}
         </div>
