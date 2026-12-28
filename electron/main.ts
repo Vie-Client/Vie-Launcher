@@ -618,6 +618,10 @@ function registerIpcHandlers(): void {
   ipcMain.handle('vie:install', (_e, instanceId: string) => installVieClient(instanceId));
 }
 
+if (process.platform === 'linux') {
+  app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+}
+
 app.whenReady().then(() => {
   registerIpcHandlers();
   createMainWindow();

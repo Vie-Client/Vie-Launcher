@@ -276,7 +276,7 @@ export async function detectJavaRuntimes(): Promise<JavaRuntimeInfo[]> {
           'C:\\Program Files\\Zulu',
           'C:\\Program Files\\Microsoft',
         ]
-      : ['/usr/lib/jvm', '/Library/Java/JavaVirtualMachines'];
+      : ['/usr/lib/jvm', '/usr/lib64/jvm', path.join(os.homedir(), '.sdkman', 'candidates', 'java'), '/Library/Java/JavaVirtualMachines'];
 
   for (const root of scanRoots) {
     if (!fs.existsSync(root)) continue;
@@ -842,7 +842,19 @@ export async function launchInstance(
       childEnv.vblank_mode = '0';
     }
 
-    const child = spawn(javaInfo.path, [...jvmArgs, ...gameArgs], {
+    const useGameMode =
+      process.platform === 'linux' &&
+      effectiveBoost.highPriority &&
+      fs.existsSync('/usr/bin/gamemoderun');
+    const spawnCmd = useGameMode ? '/usr/bin/gamemoderun' : javaInfo.path;
+    const spawnArgs = useGameMode
+      ? [javaInfo.path, ...jvmArgs, ...gameArgs]
+      : [...jvmArgs, ...gameArgs];
+    if (useGameMode) {
+      emitLog('system', 'Đã kích hoạt Feral GameMode (/usr/bin/gamemoderun) cho Minecraft.');
+    }
+
+    const child = spawn(spawnCmd, spawnArgs, {
       cwd: gameDir,
       env: childEnv,
       windowsHide: false,
