@@ -369,10 +369,18 @@ VIE_API int vie_optimize_game_process(
 }
 
 #else /* POSIX */
+#if defined(__linux__) && !defined(_GNU_SOURCE)
+#define _GNU_SOURCE
+#endif
 #include <sys/resource.h>
 #include <unistd.h>
 #include <signal.h>
-#if defined(__linux__)
+#if defined(__APPLE__)
+#include <sys/sysctl.h>
+#include <mach/mach.h>
+#include <mach/mach_host.h>
+#include <libproc.h>
+#elif defined(__linux__)
 #include <sched.h>
 
 static int read_proc_stat_cpu(unsigned long long* out_total, unsigned long long* out_idle) {
@@ -400,7 +408,53 @@ VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
     memset(out_info, 0, sizeof(*out_info));
     out_info->game_pid = game_pid;
 
-#if defined(__linux__)
+#if defined(__APPLE__)
+    uint64_t mem_bytes = 0;
+    size_t sz = sizeof(mem_bytes);
+    if (sysctlbyname("hw.memsize", &mem_bytes, &sz, NULL, 0) == 0) {
+        out_info->total_ram_mb = mem_bytes / (1024ULL * 1024ULL);
+    }
+
+    vm_size_t page_size = 4096;
+    host_page_size(mach_host_self(), &page_size);
+    vm_statistics64_data_t vm_stat;
+    mach_msg_type_number_t vm_count = HOST_VM_INFO64_COUNT;
+    if (host_statistics64(mach_host_self(), HOST_VM_INFO64, (host_info64_t)&vm_stat, &vm_count) == KERN_SUCCESS) {
+        uint64_t avail_bytes = ((uint64_t)vm_stat.free_count + (uint64_t)vm_stat.inactive_count) * (uint64_t)page_size;
+        out_info->avail_ram_mb = avail_bytes / (1024ULL * 1024ULL);
+        if (out_info->total_ram_mb >= out_info->avail_ram_mb) {
+            out_info->used_ram_mb = out_info->total_ram_mb - out_info->avail_ram_mb;
+        }
+    }
+
+    host_cpu_load_info_data_t cpu1, cpu2;
+    mach_msg_type_number_t ccount = HOST_CPU_LOAD_INFO_COUNT;
+    if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&cpu1, &ccount) == KERN_SUCCESS) {
+        usleep(60000);
+        ccount = HOST_CPU_LOAD_INFO_COUNT;
+        if (host_statistics(mach_host_self(), HOST_CPU_LOAD_INFO, (host_info_t)&cpu2, &ccount) == KERN_SUCCESS) {
+            uint64_t user_d = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_USER] - cpu1.cpu_ticks[CPU_STATE_USER]);
+            uint64_t sys_d  = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_SYSTEM] - cpu1.cpu_ticks[CPU_STATE_SYSTEM]);
+            uint64_t nice_d = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_NICE] - cpu1.cpu_ticks[CPU_STATE_NICE]);
+            uint64_t idle_d = (uint64_t)(cpu2.cpu_ticks[CPU_STATE_IDLE] - cpu1.cpu_ticks[CPU_STATE_IDLE]);
+            uint64_t total_d = user_d + sys_d + nice_d + idle_d;
+            if (total_d > 0) {
+                out_info->cpu_load_pct = (double)(total_d - idle_d) * 100.0 / (double)total_d;
+                if (out_info->cpu_load_pct < 0.0) out_info->cpu_load_pct = 0.0;
+                if (out_info->cpu_load_pct > 100.0) out_info->cpu_load_pct = 100.0;
+            }
+        }
+    }
+
+    if (game_pid > 0) {
+        struct proc_taskinfo ti;
+        memset(&ti, 0, sizeof(ti));
+        int ret = proc_pidinfo((int)game_pid, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
+        if (ret == (int)sizeof(ti)) {
+            out_info->game_ram_mb = (uint64_t)(ti.pti_resident_size / (1024ULL * 1024ULL));
+        }
+    }
+#elif defined(__linux__)
     FILE* fp = fopen("/proc/meminfo", "r");
     if (fp) {
         char line[256];
@@ -420,7 +474,7 @@ VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
 
     unsigned long long tot1 = 0, idle1 = 0, tot2 = 0, idle2 = 0;
     if (read_proc_stat_cpu(&tot1, &idle1) == 0) {
-        usleep(60000);
+        usleep(45000);
         if (read_proc_stat_cpu(&tot2, &idle2) == 0 && tot2 > tot1) {
             unsigned long long dt = tot2 - tot1;
             unsigned long long di = (idle2 >= idle1) ? (idle2 - idle1) : 0;
@@ -430,20 +484,19 @@ VIE_API int vie_sample_telemetry(uint32_t game_pid, VieTelemetry* out_info) {
         }
     }
 
-    if (game_pid > 0) {
-        char statm_path[64];
-        snprintf(statm_path, sizeof(statm_path), "/proc/%u/statm", game_pid);
-        FILE* sp = fopen(statm_path, "r");
-        if (sp) {
-            unsigned long long size_pages = 0, rss_pages = 0;
-            if (fscanf(sp, "%llu %llu", &size_pages, &rss_pages) == 2) {
-                long page_sz = sysconf(_SC_PAGESIZE);
-                if (page_sz > 0) {
-                    out_info->game_ram_mb = (rss_pages * (unsigned long long)page_sz) / (1024ULL * 1024ULL);
-                }
+    uint32_t target_pid = game_pid > 0 ? game_pid : (uint32_t)getpid();
+    char statm_path[64];
+    snprintf(statm_path, sizeof(statm_path), "/proc/%u/statm", target_pid);
+    FILE* sp = fopen(statm_path, "r");
+    if (sp) {
+        unsigned long long size_pages = 0, rss_pages = 0;
+        if (fscanf(sp, "%llu %llu", &size_pages, &rss_pages) == 2) {
+            long page_sz = sysconf(_SC_PAGESIZE);
+            if (page_sz > 0) {
+                out_info->game_ram_mb = (rss_pages * (unsigned long long)page_sz) / (1024ULL * 1024ULL);
             }
-            fclose(sp);
         }
+        fclose(sp);
     }
 #endif
     return 0;

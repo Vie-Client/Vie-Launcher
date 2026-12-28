@@ -16,7 +16,8 @@
     "start": "electron .",
     "test": "vitest run",
     "pack:win": "npm run build:native && npm run build:branding && npm run build && electron-builder --win --x64",
-    "pack:linux": "npm run build && electron-builder --linux --publish never"
+    "pack:linux": "npm run build && electron-builder --linux AppImage deb --x64 --publish never",
+    "pack:mac": "npm run build && electron-builder --mac dmg zip --publish never"
   },
   "dependencies": {
     "@types/three": "^0.188.0",
@@ -92,22 +93,41 @@
     "linux": {
       "category": "Game",
       "icon": "assets/icon.png",
-      "artifactName": "Vie-Launcher-${version}-${arch}.${ext}",
+      "artifactName": "Vie-Launcher-${version}-linux-${arch}.${ext}",
       "target": [
         {
           "target": "AppImage",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "deb",
-          "arch": ["x64", "arm64"]
+          "arch": [
+            "x64"
+          ]
         }
-      ],
-      "extraResources": [
+      ]
+    },
+    "mac": {
+      "category": "public.app-category.games",
+      "icon": "assets/icon.png",
+      "identity": null,
+      "artifactName": "Vie-Launcher-${version}-macos-${arch}.${ext}",
+      "target": [
         {
-          "from": "native/dist/linux-${arch}",
-          "to": "native/linux-${arch}",
-          "filter": ["**/*"]
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
         }
       ]
     }

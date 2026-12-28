@@ -155,12 +155,15 @@ function createTray(): void {
 
 function createMainWindow(): void {
   const iconFile = resolveAssetPath(process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+  const isMac = process.platform === 'darwin';
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 1060,
     minHeight: 680,
-    frame: false,
+    frame: isMac ? true : false,
+    titleBarStyle: isMac ? 'hiddenInset' : undefined,
+    trafficLightPosition: isMac ? { x: 14, y: 12 } : undefined,
     show: !isSmokeTest,
     backgroundColor: '#0B0C0F',
     icon: fs.existsSync(iconFile) ? iconFile : undefined,
