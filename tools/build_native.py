@@ -120,6 +120,8 @@ def build_c11(target_arch: str, is_cross: bool) -> int:
             if candidate.exists():
                 target = DIST_DIR / name
                 shutil.copy2(candidate, target)
+                if os.name != "nt":
+                    os.chmod(target, 0o755)
                 print(f"[OK] {target} ({target.stat().st_size:,} bytes)")
                 break
 
@@ -183,6 +185,8 @@ def build_rust(target_arch: str, is_cross: bool) -> int:
         return 1
     target = DIST_DIR / exe_name
     shutil.copy2(built, target)
+    if os.name != "nt":
+        os.chmod(target, 0o755)
     print(f"[OK] {target} ({target.stat().st_size:,} bytes)")
     return 0
 

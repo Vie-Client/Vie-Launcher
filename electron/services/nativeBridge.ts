@@ -4,19 +4,28 @@ import os from 'node:os';
 import path from 'node:path';
 import type { BoostSettings, BoostPreset, FpsTuneReport, HardwareInfo, LiveTelemetry } from '@shared/types';
 
+function isExistingFile(filePath: string): boolean {
+  try {
+    return Boolean(filePath) && fs.statSync(filePath).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function resolveBinary(winName: string, posixName: string): string | null {
   const binaryName = process.platform === 'win32' ? winName : posixName;
   const subDir = process.platform === 'darwin' ? `macos-${process.arch}` : process.platform === 'linux' ? `linux-${process.arch}` : '';
+  const resPath = process.resourcesPath;
   const candidates = [
-    subDir ? path.join(process.resourcesPath ?? '', 'native', subDir, binaryName) : '',
-    path.join(process.resourcesPath ?? '', 'native', binaryName),
+    resPath && subDir ? path.join(resPath, 'native', subDir, binaryName) : '',
+    resPath ? path.join(resPath, 'native', binaryName) : '',
     subDir ? path.resolve(__dirname, '..', 'native', 'dist', subDir, binaryName) : '',
     path.resolve(__dirname, '..', 'native', 'dist', binaryName),
     subDir ? path.resolve(process.cwd(), 'native', 'dist', subDir, binaryName) : '',
     path.resolve(process.cwd(), 'native', 'dist', binaryName),
   ];
   for (const c of candidates) {
-    if (c && fs.existsSync(c)) return c;
+    if (isExistingFile(c)) return c;
   }
   return null;
 }
