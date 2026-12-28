@@ -36,7 +36,7 @@ data class VieSession(
 )
 
 /**
- * Talks to https://vieservices.top/v1/launcher/* for Discord OAuth2 verification,
+ * Talks to https://vieservices.top/v1/launcher/... for Discord OAuth2 verification,
  * Free/Paid license sync, and android/arm64 Vie Client loader JAR delivery.
  */
 class VieApiClient(

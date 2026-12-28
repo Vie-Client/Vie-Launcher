@@ -92,6 +92,7 @@
     },
     "linux": {
       "category": "Game",
+      "maintainer": "Vie Launcher Contributors <support@vieservices.top>",
       "icon": "assets/icon.png",
       "artifactName": "Vie-Launcher-${version}-linux-${arch}.${ext}",
       "target": [
