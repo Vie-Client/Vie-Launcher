@@ -7,7 +7,7 @@ import sceneNight from '../assets/mc-scene-night.jpg';
 import sceneCherry from '../assets/mc-scene-cherry.jpg';
 import sceneDawn from '../assets/mc-scene-dawn.jpg';
 import { VieMark } from '../components/heritage/VietnameseMotifs';
-import { InteractiveGlassCard } from '../components/ui/InteractiveGlass';
+import { InteractiveGlassCard, MagneticButton } from '../components/ui/InteractiveGlass';
 import { soundEngine } from '../audio/soundEngine';
 import { useI18n } from '../i18n/I18nContext';
 
@@ -74,57 +74,69 @@ export function InstancesPage({
 
   return (
     <div className="space-y-4">
-      {/* Header & Controls */}
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[20px] font-bold tracking-tight text-ink-primary">{t('instancesTitle')}</h1>
           <p className="text-[12px] text-ink-secondary">{t('instancesSub')}</p>
         </div>
-        <button
+        <MagneticButton
+          reduceMotion={reduceMotion}
           onClick={onOpenCreate}
-          className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-crimson px-3.5 text-[12px] font-semibold text-white transition-colors hover:bg-crimson-hover"
+          className="vie-cta-sheen inline-flex h-8 items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#E63535] to-[#C81E1E] px-3.5 text-[12px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.24)] transition-all hover:from-[#EE3D3D] hover:to-[#D42222]"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>{t('createInstance')}</span>
-        </button>
+        </MagneticButton>
       </div>
 
-      {/* Filter toolbar */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[220px] flex-1 max-w-sm">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
+      {/* Filter toolbar with Apple sliding segmented pill */}
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="relative min-w-[220px] max-w-sm flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-ink-muted" />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('filterInstancesPlaceholder')}
-            className="h-8 w-full rounded-lg border border-line bg-well pl-8 pr-3 text-xs text-ink-primary placeholder-ink-muted focus:border-bronze focus:outline-none"
+            className="h-8 w-full rounded-xl border border-white/[0.08] bg-black/35 pl-8 pr-3 text-xs text-ink-primary placeholder-ink-muted backdrop-blur-md focus:border-white/[0.24] focus:outline-none"
           />
         </div>
-        <div className="flex rounded-lg border border-line bg-well p-0.5">
-          {(['all', 'fabric', 'vanilla'] as const).map((f) => (
-            <button
-              key={f}
-              onClick={() => setLoaderFilter(f)}
-              className={`rounded-md px-2.5 py-1 text-[11px] font-medium capitalize transition-colors duration-150 ${
-                loaderFilter === f
-                  ? 'bg-surface-hover text-ink-primary'
-                  : 'text-ink-muted hover:text-ink-secondary'
-              }`}
-            >
-              {f === 'all' ? t('filterAll') : f}
-            </button>
-          ))}
+        <div className="flex rounded-xl border border-white/[0.08] bg-black/35 p-0.5 backdrop-blur-md">
+          {(['all', 'fabric', 'vanilla'] as const).map((f) => {
+            const active = loaderFilter === f;
+            return (
+              <button
+                key={f}
+                onClick={() => {
+                  soundEngine.playClick();
+                  setLoaderFilter(f);
+                }}
+                className={`relative rounded-lg px-3 py-1 text-[11px] font-medium capitalize transition-colors ${
+                  active ? 'text-ink-primary' : 'text-ink-muted hover:text-ink-secondary'
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="instancesLoaderFilter"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-lg bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  />
+                )}
+                <span className="relative z-10">{f === 'all' ? t('filterAll') : f}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="panel flex flex-col items-center justify-center rounded-xl py-14 text-center">
+        <div className="panel flex flex-col items-center justify-center rounded-2xl py-14 text-center">
           <Layers className="mb-2.5 h-8 w-8 text-ink-muted" />
           <h3 className="text-[14px] font-semibold text-ink-primary">{t('emptyInstances')}</h3>
           <p className="mt-1 max-w-sm text-[12px] text-ink-muted">{t('emptyInstancesDesc')}</p>
           <button
             onClick={onOpenCreate}
-            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-lg bg-crimson px-3.5 text-xs font-semibold text-white"
+            className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-xl bg-crimson px-3.5 text-xs font-semibold text-white"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{t('createInstance')}</span>
@@ -142,27 +154,26 @@ export function InstancesPage({
                   key={inst.id}
                   reduceMotion={reduceMotion}
                   onClick={() => onSelect(inst.id)}
-                  className={`group panel flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl transition-colors hover:bg-[#17171D] ${
-                    isSelected ? 'border-bronze/60' : ''
+                  className={`group panel flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl transition-colors ${
+                    isSelected ? 'border-white/[0.22]' : ''
                   }`}
                 >
-                  {/* Richer Minecraft sky banner header */}
                   <div className="relative h-24 w-full overflow-hidden border-b border-white/[0.06]">
                     <img
                       src={banner}
                       alt=""
                       aria-hidden="true"
-                      className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.06]"
+                      className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-[1.05]"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#141419]/90 via-[#141419]/25 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#15151C]/92 via-[#15151C]/25 to-transparent" />
                     <div className="absolute bottom-2.5 left-3.5 right-3.5 flex items-end justify-between">
-                      <div className="flex items-center gap-2">
-                        <VieMark size={20} />
-                        <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-ink-primary backdrop-blur-sm">
+                      <div className="flex items-center gap-1.5">
+                        <VieMark size={19} />
+                        <span className="rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-ink-primary backdrop-blur-sm">
                           {inst.mcVersion}
                         </span>
                       </div>
-                      <span className="rounded bg-black/55 px-1.5 py-0.5 text-[10px] font-medium text-bronze-bright backdrop-blur-sm">
+                      <span className="rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-ink-secondary backdrop-blur-sm">
                         {inst.loader === 'fabric' ? 'Fabric' : 'Vanilla'}
                       </span>
                     </div>
@@ -170,12 +181,19 @@ export function InstancesPage({
 
                   <div className="relative z-20 flex flex-1 flex-col justify-between p-4">
                     <div>
-                      <h3 className="truncate text-[14px] font-semibold text-ink-primary">
-                        {inst.name}
-                      </h3>
-                      <div className="mt-1.5 flex items-center justify-between text-[11px] text-ink-muted">
+                      <div className="flex items-center justify-between gap-2">
+                        <h3 className="truncate text-[14px] font-semibold text-ink-primary">
+                          {inst.name}
+                        </h3>
+                        {isSelected && (
+                          <span className="shrink-0 rounded-full bg-white/[0.10] px-2 py-0.5 text-[10px] font-medium text-ink-primary">
+                            {t('activeLabel')}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-ink-muted">
                         <span>
-                          {Math.round(inst.ramMb / 1024)} GB RAM · {inst.resolutionWidth}x{inst.resolutionHeight}
+                          {Math.round(inst.ramMb / 1024)} GB · {inst.resolutionWidth}x{inst.resolutionHeight}
                         </span>
                         <span>
                           {inst.playTimeMinutes} {t('playedMinutes')}
@@ -189,7 +207,7 @@ export function InstancesPage({
                           soundEngine.playLaunchIgnite();
                           onLaunch(inst.id);
                         }}
-                        className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-md bg-crimson text-[11px] font-semibold text-white transition-colors hover:bg-crimson-hover"
+                        className="inline-flex h-7 flex-1 items-center justify-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E63535] to-[#C81E1E] text-[11px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] transition-all hover:from-[#EE3D3D] hover:to-[#D42222]"
                       >
                         <Play className="h-3 w-3 fill-current" />
                         <span>{t('playNow')}</span>
@@ -199,7 +217,7 @@ export function InstancesPage({
                           soundEngine.playBoostEngage();
                           onTuneFps(inst);
                         }}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-well text-jade transition-colors hover:border-jade/50"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-ink-secondary transition-colors hover:border-white/[0.18] hover:text-ink-primary"
                         title={t('tuneInGame')}
                       >
                         <Zap className="h-3.5 w-3.5" />
@@ -209,14 +227,14 @@ export function InstancesPage({
                           soundEngine.playClick();
                           onEdit(inst);
                         }}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-well text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-ink-secondary transition-colors hover:border-white/[0.18] hover:text-ink-primary"
                         title={t('editInstance')}
                       >
                         <Settings2 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => void window.vieLauncher.openInstanceFolder(inst.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-well text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-ink-secondary transition-colors hover:border-white/[0.18] hover:text-ink-primary"
                         title={t('openFolder')}
                       >
                         <FolderOpen className="h-3.5 w-3.5" />
@@ -226,14 +244,14 @@ export function InstancesPage({
                           soundEngine.playClick();
                           onDuplicate(inst.id);
                         }}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-well text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-ink-secondary transition-colors hover:border-white/[0.18] hover:text-ink-primary"
                         title={t('duplicate')}
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => onDelete(inst.id)}
-                        className="flex h-7 w-7 items-center justify-center rounded-md border border-line bg-well text-ink-muted transition-colors hover:border-crimson/50 hover:bg-crimson-soft hover:text-[#FCA5A5]"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-ink-muted transition-colors hover:border-crimson/45 hover:bg-crimson-soft hover:text-[#FCA5A5]"
                         title={t('delete')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -244,58 +262,50 @@ export function InstancesPage({
               );
             })}
 
-            {/* Clean dashed create-new instance card */}
+            {/* Smoked glass create-new slot */}
             <motion.button
               whileHover={{ y: -2 }}
-              whileTap={{ scale: 0.98 }}
+              whileTap={{ scale: 0.985 }}
               onClick={() => {
                 soundEngine.playClick();
                 onOpenCreate();
               }}
-              className="flex min-h-[206px] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-white/[0.12] bg-black/25 p-4 text-ink-secondary transition-colors hover:border-bronze/50 hover:bg-white/[0.04] hover:text-ink-primary"
+              className="flex min-h-[204px] flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/[0.12] bg-white/[0.02] p-4 text-ink-secondary backdrop-blur-md transition-colors hover:border-white/[0.22] hover:bg-white/[0.045] hover:text-ink-primary"
             >
-              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.12] bg-surface">
-                <Plus className="h-4 w-4 text-bronze" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                <Plus className="h-4 w-4 text-ink-primary" />
               </div>
               <span className="text-[12px] font-medium">{t('createNewCardLabel')}</span>
             </motion.button>
           </div>
 
-          {/* Right 4 cols: live Active Profile Inspector */}
+          {/* Right 4 cols: Apple Finder-style Smoked Glass Profile Inspector */}
           <InteractiveGlassCard
             reduceMotion={reduceMotion}
-            className="panel-vie-pass flex flex-col justify-between rounded-xl p-4 lg:col-span-4"
+            className="panel flex flex-col justify-between rounded-2xl p-4 lg:col-span-4"
           >
             {activeInst ? (
               <div className="relative z-20 flex h-full flex-col justify-between gap-4">
                 <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10.5px] font-semibold uppercase tracking-wider text-bronze-bright">
-                      {t('inspectorTitle')}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded border border-jade/35 bg-jade-soft px-2 py-0.5 text-[9.5px] font-semibold text-[#6EE7B7]">
-                      <span className="vie-status-ping h-1.5 w-1.5 rounded-full bg-jade text-jade" />
-                      {t('inspectorEngineBadge')}
-                    </span>
+                  <div className="text-[11px] font-medium text-ink-muted">
+                    {t('inspectorTitle')}
                   </div>
 
                   <div className="mt-3 flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.12] bg-black/45">
-                      <VieMark size={26} />
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.10] bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
+                      <VieMark size={24} />
                     </div>
                     <div className="min-w-0">
                       <h3 className="truncate text-[15px] font-bold text-ink-primary">{activeInst.name}</h3>
-                      <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-ink-secondary">
+                      <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink-secondary">
                         <span>{activeInst.mcVersion}</span>
                         <span>·</span>
-                        <span className="text-bronze-bright">
-                          {activeInst.loader === 'fabric' ? 'Fabric' : 'Vanilla'}
-                        </span>
+                        <span>{activeInst.loader === 'fabric' ? 'Fabric' : 'Vanilla'}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="mt-4 space-y-2.5 rounded-lg border border-white/[0.08] bg-black/35 p-3">
+                  <div className="panel-inset mt-4 space-y-2.5 rounded-xl p-3">
                     <div>
                       <div className="flex items-center justify-between text-[11px]">
                         <span className="text-ink-muted">{t('inspectorRamLabel')}</span>
@@ -304,9 +314,11 @@ export function InstancesPage({
                         </span>
                       </div>
                       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-crimson via-bronze to-jade transition-all duration-300"
-                          style={{ width: `${ramPct}%` }}
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${ramPct}%` }}
+                          transition={{ type: 'spring', stiffness: 200, damping: 26 }}
+                          className="h-full rounded-full bg-white/75"
                         />
                       </div>
                     </div>
@@ -314,14 +326,14 @@ export function InstancesPage({
                     <div className="grid grid-cols-2 gap-2 border-t border-white/[0.06] pt-2.5 text-[11px]">
                       <div>
                         <div className="flex items-center gap-1 text-ink-muted">
-                          <Gauge className="h-3 w-3 text-jade" />
+                          <Gauge className="h-3 w-3" />
                           <span>{t('inspectorPresetLabel')}</span>
                         </div>
                         <div className="mt-0.5 truncate font-semibold text-ink-primary">{activePresetLabel}</div>
                       </div>
                       <div>
                         <div className="flex items-center gap-1 text-ink-muted">
-                          <Monitor className="h-3 w-3 text-bronze" />
+                          <Monitor className="h-3 w-3" />
                           <span>{t('inspectorResLabel')}</span>
                         </div>
                         <div className="mt-0.5 font-mono font-semibold text-ink-primary">
@@ -332,49 +344,44 @@ export function InstancesPage({
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="text-[10.5px] font-medium uppercase tracking-wider text-ink-muted">
-                    {t('inspectorQuickActions')}
-                  </div>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <button
-                      onClick={() => {
-                        soundEngine.playBoostEngage();
-                        onTuneFps(activeInst);
-                      }}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-jade/35 bg-jade-soft text-[11px] font-semibold text-[#6EE7B7] transition-colors hover:bg-jade/25"
-                    >
-                      <Zap className="h-3.5 w-3.5" />
-                      <span>{t('tuneInGameShort')}</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onEdit(activeInst);
-                      }}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/[0.12] bg-white/[0.06] text-[11px] font-medium text-ink-primary transition-colors hover:bg-white/[0.12]"
-                    >
-                      <Settings2 className="h-3.5 w-3.5" />
-                      <span>{t('editInstance')}</span>
-                    </button>
-                    <button
-                      onClick={() => void window.vieLauncher.openInstanceFolder(activeInst.id)}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/[0.10] bg-black/40 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink-primary"
-                    >
-                      <FolderOpen className="h-3.5 w-3.5" />
-                      <span>{t('openFolder')}</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        soundEngine.playClick();
-                        onDuplicate(activeInst.id);
-                      }}
-                      className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/[0.10] bg-black/40 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink-primary"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>{t('duplicate')}</span>
-                    </button>
-                  </div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    onClick={() => {
+                      soundEngine.playBoostEngage();
+                      onTuneFps(activeInst);
+                    }}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-white/[0.12] bg-white/[0.08] text-[11px] font-semibold text-ink-primary transition-colors hover:bg-white/[0.14]"
+                  >
+                    <Zap className="h-3.5 w-3.5 text-bronze-bright" />
+                    <span>{t('tuneInGameShort')}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onEdit(activeInst);
+                    }}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-white/[0.09] bg-white/[0.045] text-[11px] font-medium text-ink-primary transition-colors hover:bg-white/[0.10]"
+                  >
+                    <Settings2 className="h-3.5 w-3.5" />
+                    <span>{t('editInstance')}</span>
+                  </button>
+                  <button
+                    onClick={() => void window.vieLauncher.openInstanceFolder(activeInst.id)}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-black/30 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink-primary"
+                  >
+                    <FolderOpen className="h-3.5 w-3.5" />
+                    <span>{t('openFolder')}</span>
+                  </button>
+                  <button
+                    onClick={() => {
+                      soundEngine.playClick();
+                      onDuplicate(activeInst.id);
+                    }}
+                    className="inline-flex h-8 items-center justify-center gap-1.5 rounded-xl border border-white/[0.08] bg-black/30 text-[11px] font-medium text-ink-secondary transition-colors hover:text-ink-primary"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>{t('duplicate')}</span>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -386,12 +393,11 @@ export function InstancesPage({
         </div>
       )}
 
-      {/* Quick-Start Templates */}
+      {/* Cohesive Smoked-Glass Quick-Start Templates */}
       {onQuickCreateTemplate && (
-        <section className="space-y-3 pt-2">
-          <div>
-            <h2 className="text-[14px] font-semibold text-ink-primary">{t('templatesTitle')}</h2>
-            <p className="text-[12px] text-ink-muted">{t('templatesSub')}</p>
+        <section className="space-y-2.5 pt-1">
+          <div className="flex items-baseline justify-between">
+            <h2 className="text-[13.5px] font-semibold text-ink-primary">{t('templatesSub')}</h2>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {(
@@ -402,7 +408,6 @@ export function InstancesPage({
                   desc: t('tplPvpDesc'),
                   badge: 'Fabric · 1.21.11',
                   img: sceneSunset,
-                  accent: 'border-bronze/40 bg-bronze-soft text-bronze-bright hover:bg-bronze/25',
                 },
                 {
                   id: 'shader' as const,
@@ -410,7 +415,6 @@ export function InstancesPage({
                   desc: t('tplShaderDesc'),
                   badge: 'Fabric · 1.21.11',
                   img: sceneCherry,
-                  accent: 'border-jade/35 bg-jade-soft text-[#6EE7B7] hover:bg-jade/25',
                 },
                 {
                   id: 'vanilla' as const,
@@ -418,38 +422,37 @@ export function InstancesPage({
                   desc: t('tplVanillaDesc'),
                   badge: 'Vanilla · 1.21.11',
                   img: sceneDawn,
-                  accent: 'border-white/[0.14] bg-white/[0.06] text-ink-primary hover:bg-white/[0.12]',
                 },
               ]
             ).map((tpl) => (
               <InteractiveGlassCard
                 key={tpl.id}
                 reduceMotion={reduceMotion}
-                className="panel group flex flex-col overflow-hidden rounded-xl"
+                className="panel group flex flex-col overflow-hidden rounded-2xl"
               >
-                <div className="relative h-20 w-full overflow-hidden border-b border-white/[0.06]">
+                <div className="relative h-18 w-full overflow-hidden border-b border-white/[0.06]" style={{ height: '72px' }}>
                   <img
                     src={tpl.img}
                     alt=""
                     aria-hidden="true"
                     className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#14141A]/90 via-[#14141A]/20 to-transparent" />
-                  <span className="absolute bottom-2 left-3 rounded bg-black/55 px-2 py-0.5 text-[10px] font-medium text-ink-primary backdrop-blur-sm">
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#15151C]/90 via-[#15151C]/20 to-transparent" />
+                  <span className="absolute bottom-2 left-3 rounded-md bg-black/55 px-2 py-0.5 text-[10px] font-medium text-ink-primary backdrop-blur-sm">
                     {tpl.badge}
                   </span>
                 </div>
-                <div className="relative z-20 flex flex-1 flex-col justify-between p-3.5">
-                  <div>
-                    <div className="text-[13px] font-semibold text-ink-primary">{tpl.title}</div>
-                    <p className="mt-0.5 text-[11.5px] text-ink-muted">{tpl.desc}</p>
+                <div className="relative z-20 flex flex-1 items-center justify-between gap-3 p-3.5">
+                  <div className="min-w-0">
+                    <div className="truncate text-[13px] font-semibold text-ink-primary">{tpl.title}</div>
+                    <p className="mt-0.5 truncate text-[11px] text-ink-muted">{tpl.desc}</p>
                   </div>
                   <button
                     onClick={() => {
                       soundEngine.playClick();
                       onQuickCreateTemplate(tpl.id);
                     }}
-                    className={`mt-3 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border text-[11.5px] font-semibold transition-colors ${tpl.accent}`}
+                    className="inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border border-white/[0.12] bg-white/[0.08] px-3 text-[11.5px] font-semibold text-ink-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors hover:bg-white/[0.15]"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{t('createQuickBtn')}</span>

@@ -4,25 +4,25 @@ export default {
   theme: {
     extend: {
       colors: {
-        base: '#0A0A0D',
-        chrome: '#0F0F13',
-        surface: '#141419',
-        'surface-hover': '#1B1B22',
-        well: '#0B0B0F',
+        base: '#09090C',
+        chrome: '#0E0E13',
+        surface: '#15151C',
+        'surface-hover': '#1D1D26',
+        well: '#0B0B10',
         line: {
-          subtle: '#1E1E26',
-          DEFAULT: '#282832',
-          strong: '#3A3A47',
+          subtle: '#1E1E27',
+          DEFAULT: '#282834',
+          strong: '#3A3A4A',
         },
         ink: {
-          primary: '#F4F4F6',
-          secondary: '#9A9AA6',
-          muted: '#6A6A76',
+          primary: '#F5F5F7',
+          secondary: '#A1A1AA',
+          muted: '#6E6E77',
         },
         crimson: {
-          DEFAULT: '#D92626',
-          hover: '#EA3535',
-          soft: 'rgba(217, 38, 38, 0.14)',
+          DEFAULT: '#DC2626',
+          hover: '#EA3333',
+          soft: 'rgba(220, 38, 38, 0.14)',
         },
         bronze: {
           DEFAULT: '#D4A94E',
@@ -30,12 +30,12 @@ export default {
           soft: 'rgba(212, 169, 78, 0.12)',
         },
         jade: {
-          DEFAULT: '#10B981',
-          soft: 'rgba(16, 185, 129, 0.14)',
+          DEFAULT: '#30D158',
+          soft: 'rgba(48, 209, 88, 0.14)',
         },
       },
       fontFamily: {
-        sans: ['"Be Vietnam Pro"', 'Inter', '"Segoe UI"', 'system-ui', 'sans-serif'],
+        sans: ['"Be Vietnam Pro"', '-apple-system', 'Inter', '"Segoe UI"', 'system-ui', 'sans-serif'],
         mono: ['"JetBrains Mono"', 'Consolas', 'ui-monospace', 'monospace'],
       },
     },

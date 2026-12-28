@@ -1,20 +1,42 @@
 import type { BoostSettings, FpsTuneReport, HardwareInfo } from '@shared/types';
 
 export const CURATED_FPS_MOD_SLUGS: readonly string[] = [
+  // Foundational libraries required by Fabric optimization & config mods
   'fabric-api',
+  'cloth-config',
+  'placeholder-api',
+  // Core rendering, lighting, memory, and tick optimizers
   'sodium',
   'lithium',
   'ferrite-core',
   'immediatelyfast',
   'entityculling',
+  'moreculling',
+  'reeses-sodium-options',
+  'sodium-extra',
   'badoptimizations',
   'krypton',
-  'moreculling',
-  'sodium-extra',
-  'c2me-fabric',
   'dynamic-fps',
-  'noisium',
+  'modmenu',
 ];
+
+export const KNOWN_LIBRARY_MOD_IDS: ReadonlySet<string> = new Set([
+  'fabric-api',
+  'fabric',
+  'cloth-config',
+  'cloth-config2',
+  'placeholder-api',
+  'yet_another_config_lib_v3',
+  'yacl',
+  'architectury',
+  'fabric-language-kotlin',
+  'ukulib',
+  'indium',
+  'malilib',
+  'collective',
+  'forgeconfigapiport',
+  'text-placeholder-api',
+]);
 
 export function clampRamMb(requestedMb: number, totalRamMb: number): number {
   const safeTotal = Number.isFinite(totalRamMb) && totalRamMb > 0 ? totalRamMb : 8192;
@@ -97,7 +119,8 @@ export function computeBoostScore(
   score += Math.min(18, tunedCount * 3);
 
   // Curated FPS mods installed (max 12)
-  score += Math.min(12, Math.round((Math.min(modCount, 13) / 13) * 12));
+  const targetModCount = CURATED_FPS_MOD_SLUGS.length;
+  score += Math.min(12, Math.round((Math.min(modCount, targetModCount) / targetModCount) * 12));
 
   return Math.max(0, Math.min(100, score));
 }

@@ -289,12 +289,17 @@ export interface InstalledMod {
   sizeBytes: number;
   enabled: boolean;
   modifiedAt: number;
+  modId?: string;
+  version?: string;
+  isLibrary?: boolean;
+  dependenciesInstalled?: string[];
 }
 
 export interface FpsPackResult {
   installed: string[];
   skipped: string[];
   failed: string[];
+  librariesInstalled?: string[];
 }
 
 export interface VieLauncherAPI {

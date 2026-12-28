@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { MojangSkinState, SavedSkinItem, SkinVariant } from '@shared/types';
 import { getAccountSecrets, loadAccountsMeta, saveAccountsMeta } from './storageService';
+import { trMain } from './i18nMain';
 
 const MC_PROFILE_URL = 'https://api.minecraftservices.com/minecraft/profile';
 const MC_SKINS_URL = 'https://api.minecraftservices.com/minecraft/profile/skins';
@@ -59,12 +60,17 @@ function fileToDataUrl(filePath: string): string {
 function validateMinecraftSkinPng(buf: Buffer): { width: number; height: number } {
   const pngSig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   if (buf.length < 32 || !buf.subarray(0, 8).equals(pngSig)) {
-    throw new Error('Tệp không phải định dạng ảnh PNG hợp lệ.');
+    throw new Error(trMain('Tệp không phải định dạng ảnh PNG hợp lệ.', 'File is not a valid PNG image.'));
   }
   const width = buf.readUInt32BE(16);
   const height = buf.readUInt32BE(20);
   if (!((width === 64 && (height === 64 || height === 32)) || (width === 128 && height === 128))) {
-    throw new Error(`Kích thước skin không hợp lệ (${width}x${height}). Cần ảnh 64x64 hoặc 64x32.`);
+    throw new Error(
+      trMain(
+        `Kích thước trang phục không hợp lệ (${width}x${height}). Cần ảnh 64x64 hoặc 64x32.`,
+        `Invalid skin dimensions (${width}x${height}). Expected 64x64 or 64x32.`,
+      ),
+    );
   }
   return { width, height };
 }
@@ -90,7 +96,7 @@ function saveSkinBuffer(buf: Buffer, name: string, variant: SkinVariant, source:
   fs.writeFileSync(filePath, buf);
   const entry: Omit<SavedSkinItem, 'dataUrl'> = {
     id,
-    name: name.trim() || 'Skin mới',
+    name: name.trim() || trMain('Trang phục mới', 'New skin'),
     variant,
     filePath,
     source,
@@ -104,8 +110,8 @@ function saveSkinBuffer(buf: Buffer, name: string, variant: SkinVariant, source:
 
 export async function importSkinFromFile(name?: string, variant: SkinVariant = 'classic'): Promise<SavedSkinItem | null> {
   const res = await dialog.showOpenDialog({
-    title: 'Chọn tệp Skin Minecraft (.png 64x64 hoặc 64x32)',
-    filters: [{ name: 'Minecraft Skin PNG', extensions: ['png'] }],
+    title: trMain('Chọn tệp trang phục Minecraft (.png 64x64 hoặc 64x32)', 'Select Minecraft skin PNG (64x64 or 64x32)'),
+    filters: [{ name: trMain('Ảnh trang phục Minecraft (PNG)', 'Minecraft Skin PNG'), extensions: ['png'] }],
     properties: ['openFile'],
   });
   if (res.canceled || res.filePaths.length === 0) return null;
@@ -118,12 +124,17 @@ export async function importSkinFromFile(name?: string, variant: SkinVariant = '
 export async function importSkinByUsername(usernameRaw: string, variant: SkinVariant = 'classic'): Promise<SavedSkinItem> {
   const username = usernameRaw.trim();
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) {
-    throw new Error('Tên người chơi không hợp lệ (3–16 ký tự).');
+    throw new Error(trMain('Tên người chơi không hợp lệ (3–16 ký tự).', 'Invalid player name (3–16 characters).'));
   }
   const url = `https://mc-heads.net/skin/${encodeURIComponent(username)}`;
   const res = await fetch(url);
   if (!res.ok) {
-    throw new Error(`Không tải được skin của người chơi ${username} (HTTP ${res.status}).`);
+    throw new Error(
+      trMain(
+        `Không tải được trang phục của ${username} (HTTP ${res.status}).`,
+        `Unable to fetch skin for ${username} (HTTP ${res.status}).`,
+      ),
+    );
   }
   const buf = Buffer.from(await res.arrayBuffer());
   return saveSkinBuffer(buf, username, variant, 'username');
@@ -213,9 +224,11 @@ export async function applySkinToAccount(
   variant: SkinVariant,
 ): Promise<{ ok: boolean; message: string; avatarUrl?: string }> {
   const account = loadAccountsMeta().find((a) => a.id === accountId);
-  if (!account) throw new Error('Không tìm thấy tài khoản.');
+  if (!account) throw new Error(trMain('Không tìm thấy tài khoản.', 'Account not found.'));
   const skin = readWardrobeRaw().find((s) => s.id === skinId);
-  if (!skin || !fs.existsSync(skin.filePath)) throw new Error('Không tìm thấy tệp skin trong tủ đồ.');
+  if (!skin || !fs.existsSync(skin.filePath)) {
+    throw new Error(trMain('Không tìm thấy tệp trang phục trong tủ.', 'Skin file not found in wardrobe.'));
+  }
 
   if (account.type === 'offline' || account.type === 'authlib') {
     const map = readOfflineSkinMap();
@@ -223,13 +236,21 @@ export async function applySkinToAccount(
     writeOfflineSkinMap(map);
     return {
       ok: true,
-      message: `Đã lưu skin "${skin.name}" cho hồ sơ cục bộ ${account.username}.`,
+      message: trMain(
+        `Đã lưu trang phục "${skin.name}" cho hồ sơ cục bộ ${account.username}.`,
+        `Saved skin "${skin.name}" for local profile ${account.username}.`,
+      ),
     };
   }
 
   const secrets = getAccountSecrets(accountId);
   if (!secrets.accessToken) {
-    throw new Error('Không tìm thấy token truy cập để tải skin lên Mojang.');
+    throw new Error(
+      trMain(
+        'Không tìm thấy mã phiên để tải trang phục lên Mojang.',
+        'No access token available to upload skin to Mojang.',
+      ),
+    );
   }
 
   const pngBuf = fs.readFileSync(skin.filePath);
@@ -244,7 +265,12 @@ export async function applySkinToAccount(
   });
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
-    throw new Error(`Tải skin lên Mojang thất bại (HTTP ${res.status}): ${txt.slice(0, 120)}`);
+    throw new Error(
+      trMain(
+        `Tải trang phục lên Mojang thất bại (HTTP ${res.status}): ${txt.slice(0, 120)}`,
+        `Mojang skin upload failed (HTTP ${res.status}): ${txt.slice(0, 120)}`,
+      ),
+    );
   }
 
   // Bust avatar cache
@@ -252,16 +278,24 @@ export async function applySkinToAccount(
   const updated = loadAccountsMeta().map((a) => (a.id === accountId ? { ...a, avatarUrl: nextAvatar } : a));
   saveAccountsMeta(updated);
 
+  const variantLabel = variant === 'slim' ? trMain('Thon gọn', 'Slim') : trMain('Cổ điển', 'Classic');
   return {
     ok: true,
-    message: `Đã cập nhật skin "${skin.name}" (${variant}) lên Mojang cho ${account.username}!`,
+    message: trMain(
+      `Đã cập nhật trang phục "${skin.name}" (${variantLabel}) lên Mojang cho ${account.username}.`,
+      `Updated skin "${skin.name}" (${variantLabel}) on Mojang for ${account.username}.`,
+    ),
     avatarUrl: nextAvatar,
   };
 }
 
 export async function setActiveCape(accountId: string, capeId: string | null): Promise<{ ok: boolean }> {
   const secrets = getAccountSecrets(accountId);
-  if (!secrets.accessToken) throw new Error('Tài khoản này chưa hỗ trợ áo choàng Mojang.');
+  if (!secrets.accessToken) {
+    throw new Error(
+      trMain('Tài khoản này chưa hỗ trợ áo choàng Mojang.', 'This account does not support Mojang capes.'),
+    );
+  }
   const res = capeId
     ? await fetch(MC_CAPES_URL, {
         method: 'PUT',
@@ -276,7 +310,9 @@ export async function setActiveCape(accountId: string, capeId: string | null): P
         headers: { Authorization: `Bearer ${secrets.accessToken}` },
       });
   if (!res.ok) {
-    throw new Error(`Không thể thay đổi áo choàng (HTTP ${res.status}).`);
+    throw new Error(
+      trMain(`Không thể thay đổi áo choàng (HTTP ${res.status}).`, `Unable to update cape (HTTP ${res.status}).`),
+    );
   }
   return { ok: true };
 }

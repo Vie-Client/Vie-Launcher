@@ -12,6 +12,7 @@ import {
   saveAccountsMeta,
   setAccountSecrets,
 } from './storageService';
+import { trMain } from './i18nMain';
 
 // Default public Azure app ID (users can override with their own in Settings)
 const DEFAULT_AZURE_CLIENT_ID = '00000000402b5328';
@@ -53,7 +54,9 @@ export function extractJwtExpiryMs(token: string): number | undefined {
 
 export function parseSessionTokenInput(rawInput: string): string {
   const trimmed = rawInput.trim();
-  if (!trimmed) throw new Error('Token phiên đăng nhập đang trống.');
+  if (!trimmed) {
+    throw new Error(trMain('Mã phiên đăng nhập đang trống.', 'Session token input is empty.'));
+  }
 
   // JSON format { "accessToken": "..." } or { "access_token": "..." }
   if (trimmed.startsWith('{')) {
@@ -128,7 +131,12 @@ export function removeAccount(id: string): AccountProfile[] {
 export function addOfflineAccount(usernameRaw: string): AccountProfile {
   const username = usernameRaw.trim();
   if (!/^[a-zA-Z0-9_]{3,16}$/.test(username)) {
-    throw new Error('Tên người chơi chỉ gồm chữ cái, số, dấu gạch dưới (3–16 ký tự).');
+    throw new Error(
+      trMain(
+        'Tên người chơi chỉ gồm chữ cái, số, dấu gạch dưới (3–16 ký tự).',
+        'Player name must contain only letters, digits, or underscores (3–16 characters).',
+      ),
+    );
   }
   const uuid = generateOfflineUuid(username);
   const id = `offline:${username.toLowerCase()}`;
@@ -151,11 +159,21 @@ async function fetchMinecraftProfile(accessToken: string): Promise<{ id: string;
     headers: { Authorization: `Bearer ${accessToken}` },
   });
   if (!res.ok) {
-    throw new Error(`Token không hợp lệ hoặc đã hết hạn (HTTP ${res.status}).`);
+    throw new Error(
+      trMain(
+        `Mã phiên không hợp lệ hoặc đã hết hạn (HTTP ${res.status}).`,
+        `Invalid or expired session token (HTTP ${res.status}).`,
+      ),
+    );
   }
   const data = (await res.json()) as { id?: string; name?: string };
   if (!data.id || !data.name) {
-    throw new Error('Tài khoản này chưa sở hữu hồ sơ Minecraft hợp lệ.');
+    throw new Error(
+      trMain(
+        'Tài khoản này chưa sở hữu hồ sơ Minecraft hợp lệ.',
+        'This account does not own a valid Minecraft profile.',
+      ),
+    );
   }
   return { id: formatUuidDashes(data.id), name: data.name };
 }
@@ -185,7 +203,10 @@ export async function verifySessionToken(
 ): Promise<{ valid: boolean; account?: AccountProfile; error?: string }> {
   const secrets = getAccountSecrets(id);
   if (!secrets.accessToken || secrets.accessToken === '0') {
-    return { valid: false, error: 'Không tìm thấy token lưu trong kho bảo mật.' };
+    return {
+      valid: false,
+      error: trMain('Không tìm thấy mã phiên lưu trong kho bảo mật.', 'No stored session token found.'),
+    };
   }
   try {
     const mcProfile = await fetchMinecraftProfile(secrets.accessToken);
@@ -204,14 +225,19 @@ export async function verifySessionToken(
     saveAccountsMeta(updated);
     return { valid: true, account: updated.find((a) => a.id === id) };
   } catch (err) {
-    return { valid: false, error: err instanceof Error ? err.message : 'Xác minh thất bại.' };
+    return {
+      valid: false,
+      error: err instanceof Error ? err.message : trMain('Xác minh thất bại.', 'Verification failed.'),
+    };
   }
 }
 
 export function exportSessionToken(id: string): string {
   const secrets = getAccountSecrets(id);
   if (!secrets.accessToken || secrets.accessToken === '0') {
-    throw new Error('Tài khoản này không có token phiên để sao chép.');
+    throw new Error(
+      trMain('Tài khoản này không có mã phiên để sao chép.', 'This account has no session token to copy.'),
+    );
   }
   return secrets.accessToken;
 }
@@ -241,7 +267,13 @@ export async function startMicrosoftDeviceLogin(): Promise<MicrosoftDeviceFlow> 
     error_description?: string;
   };
   if (!res.ok || !data.device_code || !data.user_code) {
-    throw new Error(data.error_description ?? `Không thể tạo mã thiết bị Microsoft (HTTP ${res.status}).`);
+    throw new Error(
+      data.error_description ??
+        trMain(
+          `Không thể tạo mã thiết bị Microsoft (HTTP ${res.status}).`,
+          `Unable to generate Microsoft device code (HTTP ${res.status}).`,
+        ),
+    );
   }
   return {
     deviceCode: data.device_code,
@@ -270,7 +302,14 @@ async function exchangeMsTokenForMinecraft(msAccessToken: string): Promise<{
       TokenType: 'JWT',
     }),
   });
-  if (!xblRes.ok) throw new Error(`Xác thực Xbox Live thất bại (HTTP ${xblRes.status}).`);
+  if (!xblRes.ok) {
+    throw new Error(
+      trMain(
+        `Xác thực Xbox Live thất bại (HTTP ${xblRes.status}).`,
+        `Xbox Live authentication failed (HTTP ${xblRes.status}).`,
+      ),
+    );
+  }
   const xblData = (await xblRes.json()) as {
     Token: string;
     DisplayClaims: { xui: Array<{ uhs: string }> };
@@ -287,7 +326,12 @@ async function exchangeMsTokenForMinecraft(msAccessToken: string): Promise<{
     }),
   });
   if (!xstsRes.ok) {
-    throw new Error(`Xác thực XSTS thất bại (HTTP ${xstsRes.status}). Kiểm tra tài khoản Xbox của bạn.`);
+    throw new Error(
+      trMain(
+        `Xác thực XSTS thất bại (HTTP ${xstsRes.status}). Kiểm tra tài khoản Xbox của bạn.`,
+        `XSTS authorization failed (HTTP ${xstsRes.status}). Check your Xbox account.`,
+      ),
+    );
   }
   const xstsData = (await xstsRes.json()) as { Token: string };
 
@@ -297,7 +341,12 @@ async function exchangeMsTokenForMinecraft(msAccessToken: string): Promise<{
     body: JSON.stringify({ identityToken: `XBL3.0 x=${userHash};${xstsData.Token}` }),
   });
   if (!mcRes.ok) {
-    throw new Error(`Đăng nhập dịch vụ Minecraft thất bại (HTTP ${mcRes.status}).`);
+    throw new Error(
+      trMain(
+        `Đăng nhập dịch vụ Minecraft thất bại (HTTP ${mcRes.status}).`,
+        `Minecraft Services sign-in failed (HTTP ${mcRes.status}).`,
+      ),
+    );
   }
   const mcData = (await mcRes.json()) as { access_token: string };
   const profile = await fetchMinecraftProfile(mcData.access_token);
@@ -326,10 +375,16 @@ export async function pollMicrosoftDeviceLogin(deviceCode: string): Promise<Micr
     if (data.error === 'authorization_pending' || data.error === 'slow_down') {
       return { status: 'pending' };
     }
-    return { status: 'error', error: data.error_description ?? data.error ?? 'Đăng nhập thất bại.' };
+    return {
+      status: 'error',
+      error: data.error_description ?? data.error ?? trMain('Đăng nhập thất bại.', 'Sign-in failed.'),
+    };
   }
   if (!data.access_token) {
-    return { status: 'error', error: 'Không nhận được access token từ Microsoft.' };
+    return {
+      status: 'error',
+      error: trMain('Không nhận được mã truy cập từ Microsoft.', 'No access token received from Microsoft.'),
+    };
   }
   try {
     const mc = await exchangeMsTokenForMinecraft(data.access_token);
@@ -351,14 +406,22 @@ export async function pollMicrosoftDeviceLogin(deviceCode: string): Promise<Micr
     });
     return { status: 'complete', account: upsertAccount(profile) };
   } catch (err) {
-    return { status: 'error', error: err instanceof Error ? err.message : 'Lỗi đổi token Minecraft.' };
+    return {
+      status: 'error',
+      error: err instanceof Error ? err.message : trMain('Lỗi đổi mã phiên Minecraft.', 'Failed to exchange Minecraft token.'),
+    };
   }
 }
 
 export async function refreshMicrosoftAccount(id: string): Promise<AccountProfile> {
   const secrets = getAccountSecrets(id);
   if (!secrets.refreshToken) {
-    throw new Error('Không có refresh token. Vui lòng đăng nhập lại tài khoản Microsoft.');
+    throw new Error(
+      trMain(
+        'Không có mã làm mới. Vui lòng đăng nhập lại tài khoản Microsoft.',
+        'No refresh token found. Please sign in to Microsoft again.',
+      ),
+    );
   }
   const clientId = getAzureClientId();
   const body = new URLSearchParams({
@@ -378,7 +441,10 @@ export async function refreshMicrosoftAccount(id: string): Promise<AccountProfil
     error_description?: string;
   };
   if (!res.ok || !data.access_token) {
-    throw new Error(data.error_description ?? 'Không thể làm mới phiên đăng nhập Microsoft.');
+    throw new Error(
+      data.error_description ??
+        trMain('Không thể làm mới phiên đăng nhập Microsoft.', 'Unable to refresh Microsoft session.'),
+    );
   }
   const mc = await exchangeMsTokenForMinecraft(data.access_token);
   const profile: AccountProfile = {
@@ -406,7 +472,12 @@ export async function addAuthlibAccount(
 ): Promise<AccountProfile> {
   const baseUrl = serverUrlRaw.trim().replace(/\/+$/, '');
   if (!/^https?:\/\//i.test(baseUrl)) {
-    throw new Error('Địa chỉ máy chủ Authlib phải bắt đầu bằng http:// hoặc https://');
+    throw new Error(
+      trMain(
+        'Địa chỉ máy chủ Authlib phải bắt đầu bằng http:// hoặc https://',
+        'Authlib server URL must start with http:// or https://',
+      ),
+    );
   }
   const clientToken = crypto.randomUUID().replace(/-/g, '');
   const endpoint = baseUrl.endsWith('/authserver')
@@ -431,7 +502,10 @@ export async function addAuthlibAccount(
     errorMessage?: string;
   };
   if (!res.ok || !data.accessToken || !data.selectedProfile) {
-    throw new Error(data.errorMessage ?? `Đăng nhập Authlib thất bại (HTTP ${res.status}).`);
+    throw new Error(
+      data.errorMessage ??
+        trMain(`Đăng nhập Authlib thất bại (HTTP ${res.status}).`, `Authlib sign-in failed (HTTP ${res.status}).`),
+    );
   }
   const uuid = formatUuidDashes(data.selectedProfile.id);
   const id = `authlib:${uuid}`;

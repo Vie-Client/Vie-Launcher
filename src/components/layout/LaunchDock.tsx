@@ -64,20 +64,23 @@ export function LaunchDock({
           : t('lowEndMode');
 
   return (
-    <footer className="relative z-30 flex h-[64px] shrink-0 items-center justify-between gap-4 border-t border-white/[0.06] bg-[#0B0B10]/86 px-5 backdrop-blur-xl">
+    <footer className="relative z-30 flex h-[64px] shrink-0 items-center justify-between gap-4 border-t border-white/[0.07] bg-[#0B0B10]/82 px-5 backdrop-blur-2xl">
       {isBusy && (
         <div className="vie-progress-shimmer pointer-events-none absolute inset-x-0 top-0 h-[2px]" />
       )}
-      {/* Left: Active Instance upward switcher */}
+
+      {/* Left: Smoked-glass Instance Switcher */}
       <div ref={popRef} className="relative min-w-0">
-        <button
+        <motion.button
+          whileHover={{ y: -1 }}
+          whileTap={{ scale: 0.985 }}
           onClick={() => {
             soundEngine.playClick();
             setOpen((v) => !v);
           }}
-          className="flex h-11 items-center gap-3 rounded-lg border border-[#23232D] bg-[#141419] px-2.5 pr-3 text-left transition-colors hover:border-[#343442] hover:bg-[#191920]"
+          className="flex h-11 items-center gap-3 rounded-xl border border-white/[0.09] bg-white/[0.045] px-2.5 pr-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.07)] transition-colors hover:border-white/[0.16] hover:bg-white/[0.07]"
         >
-          <VieMark size={26} />
+          <VieMark size={25} />
           <div className="min-w-0 max-w-[200px]">
             <div className="truncate text-[13px] font-semibold text-ink-primary">
               {active ? active.name : t('emptyInstances')}
@@ -89,16 +92,16 @@ export function LaunchDock({
             </div>
           </div>
           <ChevronUp className="h-3.5 w-3.5 shrink-0 text-ink-muted" />
-        </button>
+        </motion.button>
 
         <AnimatePresence>
           {open && (
             <motion.div
-              initial={{ opacity: 0, y: 6, scale: 0.98 }}
+              initial={{ opacity: 0, y: 8, scale: 0.97 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 4, scale: 0.98 }}
-              transition={{ duration: 0.14 }}
-              className="panel absolute bottom-13 left-0 z-50 mb-2 w-72 rounded-xl p-1.5 shadow-2xl"
+              exit={{ opacity: 0, y: 5, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+              className="panel absolute left-0 z-50 mb-2 w-72 rounded-2xl p-1.5"
               style={{ bottom: '50px' }}
             >
               <div className="px-2.5 py-1.5 text-[11px] font-medium text-ink-muted">
@@ -112,9 +115,9 @@ export function LaunchDock({
                       onSelectInstance(inst.id);
                       setOpen(false);
                     }}
-                    className="surface-row flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left"
+                    className="surface-row flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left"
                   >
-                    <VieMark size={22} />
+                    <VieMark size={21} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate text-[12px] font-semibold text-ink-primary">
                         {inst.name}
@@ -124,17 +127,17 @@ export function LaunchDock({
                         {Math.round(inst.ramMb / 1024)} GB
                       </div>
                     </div>
-                    {inst.id === active?.id && <Check className="h-3.5 w-3.5 shrink-0 text-bronze" />}
+                    {inst.id === active?.id && <Check className="h-3.5 w-3.5 shrink-0 text-bronze-bright" />}
                   </button>
                 ))}
               </div>
-              <div className="my-1 h-px bg-line-subtle" />
+              <div className="my-1 h-px bg-white/[0.06]" />
               <button
                 onClick={() => {
                   setOpen(false);
                   onOpenCreateInstance();
                 }}
-                className="surface-row flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-medium text-bronze hover:text-bronze-bright"
+                className="surface-row flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-xs font-medium text-bronze-bright"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>{t('createInstance')}</span>
@@ -144,15 +147,15 @@ export function LaunchDock({
         </AnimatePresence>
       </div>
 
-      {/* Center: Live Progress OR compact Boost indicator */}
+      {/* Center: Live Progress OR Subtle Mode Capsule */}
       <div className="hidden min-w-0 flex-1 items-center justify-center px-4 md:flex">
         {isBusy && launchProgress ? (
           <div className="w-full max-w-md">
             <div className="mb-1.5 flex items-center justify-between text-[11px]">
               <span className="truncate text-ink-primary">{launchProgress.message}</span>
-              <span className="ml-3 shrink-0 font-mono text-bronze">{launchProgress.percent}%</span>
+              <span className="ml-3 shrink-0 font-mono text-ink-secondary">{launchProgress.percent}%</span>
             </div>
-            <div className="h-[3px] w-full overflow-hidden rounded-full bg-line">
+            <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/[0.10]">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${launchProgress.percent}%` }}
@@ -169,7 +172,7 @@ export function LaunchDock({
               soundEngine.playClick();
               onOpenBoost();
             }}
-            className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-xs text-ink-secondary transition-colors hover:bg-surface hover:text-ink-primary"
+            className="flex items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.03] px-3.5 py-1.5 text-xs text-ink-secondary shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] transition-colors hover:border-white/[0.14] hover:bg-white/[0.06] hover:text-ink-primary"
           >
             <Gauge className="h-3.5 w-3.5 text-jade" />
             <span>{presetLabel}</span>
@@ -177,17 +180,17 @@ export function LaunchDock({
         )}
       </div>
 
-      {/* Right: Primary Play / Stop CTA */}
+      {/* Right: Glossy tactile Play / Stop CTA (Apple top bevel + soft depth, zero harsh neon) */}
       <div className="shrink-0">
         {isRunning ? (
           <motion.button
-            whileHover={{ scale: 1.02 }}
-            whileTap={{ scale: 0.96 }}
+            whileHover={{ scale: 1.015 }}
+            whileTap={{ scale: 0.965 }}
             onClick={() => {
               soundEngine.playClick();
               onStop();
             }}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-crimson/50 bg-crimson-soft px-6 text-[13px] font-semibold text-[#FCA5A5] transition-colors hover:bg-crimson hover:text-white"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-crimson/45 bg-crimson-soft px-6 text-[13px] font-semibold text-[#FCA5A5] shadow-[inset_0_1px_0_rgba(255,255,255,0.10)] transition-colors hover:bg-crimson hover:text-white"
           >
             <span className="vie-status-ping h-2 w-2 rounded-full bg-jade text-jade" />
             <Square className="h-3.5 w-3.5 fill-current" />
@@ -199,7 +202,7 @@ export function LaunchDock({
             reduceMotion={Boolean(settings?.reduceMotion)}
             onClick={onPlay}
             disabled={isBusy}
-            className="vie-cta-sheen inline-flex h-10 items-center gap-2 rounded-lg bg-[#DC2626] px-7 text-[13px] font-bold text-white shadow-[0_6px_22px_-8px_rgba(220,38,38,0.65),inset_0_1px_0_rgba(255,255,255,0.24)] transition-colors hover:bg-[#E53232] disabled:opacity-65"
+            className="vie-cta-sheen inline-flex h-10 items-center gap-2 rounded-xl bg-gradient-to-b from-[#E63535] to-[#C81E1E] px-7 text-[13px] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28),0_8px_18px_-8px_rgba(220,38,38,0.45)] transition-all hover:from-[#EE3D3D] hover:to-[#D42222] disabled:opacity-60"
           >
             {isBusy ? (
               <LotusSpinner size={15} className="text-white" />

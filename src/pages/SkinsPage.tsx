@@ -81,10 +81,10 @@ export function SkinsPage({
       if (added) {
         await loadWardrobe();
         setSelectedSkin(added);
-        onNotify(`Đã thêm skin "${added.name}".`);
+        onNotify(t('toastSkinAdded', { name: added.name }));
       }
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Nhập skin thất bại.', true);
+      onNotify(err instanceof Error ? err.message : t('toastSkinImportFailed'), true);
     }
   };
 
@@ -97,9 +97,9 @@ export function SkinsPage({
       if (!overrideName) setFetchName('');
       await loadWardrobe();
       setSelectedSkin(added);
-      onNotify(`Đã tải skin của ${added.name}.`);
+      onNotify(t('toastSkinFetched', { name: added.name }));
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không tải được skin.', true);
+      onNotify(err instanceof Error ? err.message : t('toastSkinFetchFailed'), true);
     } finally {
       setBusy(false);
     }
@@ -107,7 +107,7 @@ export function SkinsPage({
 
   const handleApply = async (skin: SavedSkinItem) => {
     if (!activeAccount) {
-      onNotify('Hãy chọn tài khoản trước khi đổi skin.', true);
+      onNotify(t('toastSkinNeedAccount'), true);
       return;
     }
     setBusy(true);
@@ -118,7 +118,7 @@ export function SkinsPage({
       const updated = await window.vieLauncher.getActiveAccountSkin(activeAccount.id);
       setAccountSkin(updated);
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Cập nhật skin thất bại.', true);
+      onNotify(err instanceof Error ? err.message : t('toastSkinApplyFailed'), true);
     } finally {
       setBusy(false);
     }
@@ -131,9 +131,9 @@ export function SkinsPage({
       await window.vieLauncher.setActiveCape(activeAccount.id, capeId);
       const updated = await window.vieLauncher.getActiveAccountSkin(activeAccount.id);
       setAccountSkin(updated);
-      onNotify(capeId ? 'Đã trang bị áo choàng.' : 'Đã ẩn áo choàng.');
+      onNotify(capeId ? t('toastCapeEquipped') : t('toastCapeHidden'));
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không đổi được áo choàng.', true);
+      onNotify(err instanceof Error ? err.message : t('toastCapeFailed'), true);
     } finally {
       setBusy(false);
     }
@@ -158,20 +158,20 @@ export function SkinsPage({
             <span className="text-[11px] text-ink-muted">{t('skinDragHint')}</span>
           </div>
 
-          <div className="relative my-3 flex w-full flex-1 items-center justify-center overflow-hidden rounded-xl border border-white/[0.08] bg-[#0B0B10] py-2">
-            {/* Subtle living Minecraft shader stage backdrop */}
+          <div className="relative my-3 flex w-full flex-1 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0B0B10] py-2">
+            {/* Soft ambient world lighting behind 3D model */}
             <img
               src={SHADER_SCENES[sceneId]}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-35 blur-md"
+              className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-28 blur-lg"
             />
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(circle at 50% 42%, rgba(12,12,18,0.18) 0%, rgba(10,10,14,0.72) 68%, rgba(8,8,12,0.9) 100%)',
+                  'radial-gradient(circle at 50% 42%, rgba(12,12,18,0.22) 0%, rgba(10,10,14,0.74) 68%, rgba(8,8,12,0.92) 100%)',
               }}
             />
             <div
@@ -206,7 +206,7 @@ export function SkinsPage({
                     : 'border-line bg-well text-ink-secondary hover:text-ink-primary'
                 }`}
               >
-                {v === 'classic' ? 'Classic' : 'Slim'}
+                {v === 'classic' ? t('skinVariantClassic') : t('skinVariantSlim')}
               </button>
             ))}
             <button
@@ -417,7 +417,9 @@ export function SkinsPage({
                         </div>
                         <div className="truncate text-[12px] font-medium text-ink-primary">{s.name}</div>
                         <div className="mt-1 flex items-center justify-between">
-                          <span className="text-[10px] capitalize text-ink-muted">{s.variant}</span>
+                          <span className="text-[10px] text-ink-muted">
+                            {s.variant === 'classic' ? t('skinVariantClassic') : t('skinVariantSlim')}
+                          </span>
                           <button
                             onClick={(e) => {
                               e.stopPropagation();

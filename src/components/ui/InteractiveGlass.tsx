@@ -12,29 +12,33 @@ interface InteractiveGlassCardProps {
   maxTilt?: number;
 }
 
+/**
+ * Apple visionOS-inspired specular Liquid Glass surface:
+ * soft white physical light reflection following cursor + gentle spring micro-depth.
+ */
 export function InteractiveGlassCard({
   children,
   className = '',
   reduceMotion = false,
   onClick,
   hoverSound = true,
-  maxTilt = 2.8,
+  maxTilt = 1.5,
 }: InteractiveGlassCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const mx = useMotionValue(0.5);
   const my = useMotionValue(0.5);
   const [hovered, setHovered] = useState(false);
 
-  const springCfg = { stiffness: 260, damping: 24, mass: 0.55 };
+  const springCfg = { stiffness: 300, damping: 28, mass: 0.5 };
   const sX = useSpring(mx, springCfg);
   const sY = useSpring(my, springCfg);
 
   const rotateX = useTransform(sY, [0, 1], [maxTilt, -maxTilt]);
   const rotateY = useTransform(sX, [0, 1], [-maxTilt, maxTilt]);
-  const glowBg = useTransform(
+  const specularBg = useTransform(
     [sX, sY],
     ([x, y]: number[]) =>
-      `radial-gradient(360px circle at ${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%, rgba(255,255,255,0.065), rgba(212,169,78,0.03) 40%, transparent 72%)`,
+      `radial-gradient(340px circle at ${(x * 100).toFixed(1)}% ${(y * 100).toFixed(1)}%, rgba(255,255,255,0.06), rgba(255,255,255,0.015) 42%, transparent 70%)`,
   );
 
   const handleMove = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -61,6 +65,8 @@ export function InteractiveGlassCard({
       onMouseMove={handleMove}
       onMouseEnter={handleEnter}
       onMouseLeave={handleLeave}
+      whileHover={reduceMotion ? undefined : { y: -1.5 }}
+      transition={{ type: 'spring', stiffness: 380, damping: 28 }}
       onClick={() => {
         if (onClick) {
           soundEngine.playClick();
@@ -73,8 +79,7 @@ export function InteractiveGlassCard({
           : {
               rotateX,
               rotateY,
-              transformPerspective: 920,
-              transformStyle: 'preserve-3d',
+              transformPerspective: 1100,
             }
       }
       className={`relative overflow-hidden ${className}`}
@@ -85,7 +90,7 @@ export function InteractiveGlassCard({
           className="pointer-events-none absolute inset-0 z-10 transition-opacity duration-200"
           style={{
             opacity: hovered ? 1 : 0,
-            background: glowBg,
+            background: specularBg,
           }}
         />
       )}
@@ -106,7 +111,7 @@ export function MagneticButton({
   className = '',
   reduceMotion = false,
   soundType = 'click',
-  strength = 3.5,
+  strength = 2.6,
   onClick,
   disabled,
   type = 'button',
@@ -115,8 +120,8 @@ export function MagneticButton({
   const ref = useRef<HTMLButtonElement>(null);
   const tx = useMotionValue(0);
   const ty = useMotionValue(0);
-  const sx = useSpring(tx, { stiffness: 320, damping: 20, mass: 0.45 });
-  const sy = useSpring(ty, { stiffness: 320, damping: 20, mass: 0.45 });
+  const sx = useSpring(tx, { stiffness: 340, damping: 22, mass: 0.42 });
+  const sy = useSpring(ty, { stiffness: 340, damping: 22, mass: 0.42 });
 
   const handleMove = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (reduceMotion || disabled || !ref.current) return;
@@ -148,7 +153,7 @@ export function MagneticButton({
       onMouseMove={handleMove}
       onMouseEnter={() => !disabled && soundEngine.playHover()}
       onMouseLeave={handleLeave}
-      whileTap={reduceMotion || disabled ? undefined : { scale: 0.965 }}
+      whileTap={reduceMotion || disabled ? undefined : { scale: 0.968 }}
       style={reduceMotion ? undefined : { x: sx, y: sy }}
       onClick={handleClick}
       className={className}
@@ -169,6 +174,9 @@ interface PerformanceDialProps {
   labelTimer: string;
 }
 
+/**
+ * Apple Activity / macOS Instruments style ring & clean tabular system readout.
+ */
 export function PerformanceDial({
   score,
   telemetry,
@@ -179,10 +187,10 @@ export function PerformanceDial({
   labelTimer,
 }: PerformanceDialProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
-  const r = 46;
+  const r = 45;
   const circumference = 2 * Math.PI * r;
   const targetOffset = circumference * (1 - clamped / 100);
-  const strokeColor = clamped >= 80 ? '#10B981' : clamped >= 55 ? '#D4A94E' : '#D92626';
+  const strokeColor = clamped >= 80 ? '#30D158' : clamped >= 55 ? '#D4A94E' : '#DC2626';
 
   const usedGb = telemetry ? (telemetry.usedRamMb / 1024).toFixed(1) : '--';
   const totalGb = telemetry ? Math.round(telemetry.totalRamMb / 1024) : '--';
@@ -190,9 +198,9 @@ export function PerformanceDial({
   const timerMs = telemetry && telemetry.timerResUs > 0 ? (telemetry.timerResUs / 1000).toFixed(2) : '--';
 
   const sparkPts = (() => {
-    const vals = history.length >= 2 ? history : [cpuPct || 12, cpuPct || 12];
+    const vals = history.length >= 2 ? history : [cpuPct || 10, cpuPct || 10];
     const w = 160;
-    const h = 34;
+    const h = 30;
     return vals
       .map((v, i) => {
         const x = (i / Math.max(1, vals.length - 1)) * w;
@@ -203,67 +211,67 @@ export function PerformanceDial({
   })();
 
   return (
-    <div className="flex flex-wrap items-center gap-5">
-      {/* Precision radial gauge */}
-      <div className="relative h-[116px] w-[116px] shrink-0">
-        <svg viewBox="0 0 116 116" className="h-full w-full -rotate-90">
+    <div className="relative z-20 flex flex-wrap items-center gap-5">
+      <div className="relative h-[112px] w-[112px] shrink-0">
+        <svg viewBox="0 0 112 112" className="h-full w-full -rotate-90">
           <circle
-            cx="58"
-            cy="58"
+            cx="56"
+            cy="56"
             r={r}
             fill="none"
-            stroke="rgba(255,255,255,0.08)"
-            strokeWidth="8"
+            stroke="rgba(255,255,255,0.07)"
+            strokeWidth="7.5"
           />
           <motion.circle
-            cx="58"
-            cy="58"
+            cx="56"
+            cy="56"
             r={r}
             fill="none"
             stroke={strokeColor}
-            strokeWidth="8"
+            strokeWidth="7.5"
             strokeLinecap="round"
             strokeDasharray={circumference}
             initial={{ strokeDashoffset: circumference }}
             animate={{ strokeDashoffset: targetOffset }}
-            transition={{ type: 'spring', stiffness: 120, damping: 20 }}
+            transition={{ type: 'spring', stiffness: 120, damping: 22 }}
           />
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="font-mono text-[26px] font-bold leading-none text-ink-primary">{clamped}</span>
-          <span className="mt-1 text-[9.5px] font-medium uppercase tracking-wider text-ink-muted">
+          <span className="font-mono text-[25px] font-bold leading-none tracking-tight text-ink-primary">
+            {clamped}
+          </span>
+          <span className="mt-1 text-[10px] font-medium text-ink-muted">
             {labelScore}
           </span>
         </div>
       </div>
 
-      {/* Live C11 hardware metrics + sparkline */}
-      <div className="min-w-0 flex-1 space-y-2.5">
-        <div className="grid grid-cols-3 gap-2.5">
+      <div className="min-w-0 flex-1 space-y-2">
+        <div className="grid grid-cols-3 gap-2">
           <div className="panel-inset rounded-lg px-3 py-2">
-            <div className="text-[10px] text-ink-muted">{labelCpu}</div>
-            <div className="font-mono text-[15px] font-bold text-ink-primary">{cpuPct}%</div>
+            <div className="text-[10.5px] text-ink-muted">{labelCpu}</div>
+            <div className="mt-0.5 font-mono text-[14px] font-semibold text-ink-primary">{cpuPct}%</div>
           </div>
           <div className="panel-inset rounded-lg px-3 py-2">
-            <div className="text-[10px] text-ink-muted">{labelRam}</div>
-            <div className="font-mono text-[13.5px] font-bold text-ink-primary">
-              {usedGb}/{totalGb}G
+            <div className="text-[10.5px] text-ink-muted">{labelRam}</div>
+            <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-ink-primary">
+              {usedGb}/{totalGb} GB
             </div>
           </div>
           <div className="panel-inset rounded-lg px-3 py-2">
-            <div className="text-[10px] text-ink-muted">{labelTimer}</div>
-            <div className="font-mono text-[13.5px] font-bold text-bronze-bright">
-              {timerMs === '--' ? '--' : `${timerMs}ms`}
+            <div className="text-[10.5px] text-ink-muted">{labelTimer}</div>
+            <div className="mt-0.5 font-mono text-[13.5px] font-semibold text-ink-primary">
+              {timerMs === '--' ? '--' : `${timerMs} ms`}
             </div>
           </div>
         </div>
         <div className="panel-inset flex items-center justify-between gap-3 rounded-lg px-3 py-1.5">
-          <span className="text-[10px] font-medium text-ink-muted">CPU Live</span>
-          <svg viewBox="0 0 160 34" className="h-[26px] w-[160px] overflow-visible">
+          <span className="text-[10.5px] font-medium text-ink-muted">{labelCpu}</span>
+          <svg viewBox="0 0 160 30" className="h-[24px] w-[160px] overflow-visible">
             <polyline
               fill="none"
-              stroke={strokeColor}
-              strokeWidth="2"
+              stroke="rgba(255,255,255,0.55)"
+              strokeWidth="1.75"
               strokeLinecap="round"
               strokeLinejoin="round"
               points={sparkPts}

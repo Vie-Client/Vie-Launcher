@@ -219,18 +219,6 @@ export function LauncherSplash({
         }
         style={{
           transformOrigin: '50% 46%',
-          ...(showStaticEmblem
-            ? {
-                background:
-                  'radial-gradient(circle at 50% 45%, rgba(92,14,16,0.34) 0%, rgba(28,6,7,0.18) 38%, #070304 75%, #050203 100%)',
-              }
-            : {}),
-          ...(inhaling
-            ? {
-                boxShadow:
-                  '0 0 92px 20px rgba(196, 26, 32, 0.48), 0 0 42px 8px rgba(242, 178, 56, 0.52), inset 0 0 42px rgba(245, 190, 82, 0.40)',
-              }
-            : {}),
         }}
         className="relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-[#020307]"
       >
@@ -272,7 +260,7 @@ export function LauncherSplash({
             <img
               src={vieDragonLogo}
               alt="Vie Launcher"
-              className={`h-40 w-40 object-contain drop-shadow-[0_14px_34px_rgba(220,38,38,0.28)] ${
+              className={`h-36 w-36 object-contain ${
                 reduceMotion ? '' : 'vie-dragon-breathe'
               }`}
             />

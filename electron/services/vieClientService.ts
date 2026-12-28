@@ -14,6 +14,7 @@ import {
   loadSettings,
   setAccountSecrets,
 } from './storageService';
+import { trMain } from './i18nMain';
 
 const VIE_API_BASE = 'https://vieservices.top';
 const DISCORD_CLIENT_ID = '1498673769944711208';
@@ -84,13 +85,20 @@ async function fetchVieStatus(accessToken: string): Promise<VieClientSession> {
     deleteAccountSecrets(SECRET_SLOT);
     return {
       authenticated: false,
-      error: body?.message || 'Phiên Discord đã hết hạn, vui lòng đăng nhập lại.',
+      error:
+        body?.message ||
+        trMain('Phiên Discord đã hết hạn, vui lòng đăng nhập lại.', 'Discord session expired. Please sign in again.'),
     };
   }
   if (!resp.ok || !body?.ok || !body.data) {
     return {
       authenticated: false,
-      error: body?.message || `Không kiểm tra được trạng thái Vie Client (HTTP ${resp.status}).`,
+      error:
+        body?.message ||
+        trMain(
+          `Không kiểm tra được trạng thái Vie Client (HTTP ${resp.status}).`,
+          `Unable to check Vie Client status (HTTP ${resp.status}).`,
+        ),
     };
   }
   return {
@@ -112,7 +120,10 @@ export async function getVieSession(): Promise<VieClientSession> {
   } catch (err) {
     return {
       authenticated: false,
-      error: err instanceof Error ? err.message : 'Không thể kết nối tới vieservices.top.',
+      error:
+        err instanceof Error
+          ? err.message
+          : trMain('Không thể kết nối tới vieservices.top.', 'Unable to connect to vieservices.top.'),
     };
   }
 }
@@ -150,7 +161,7 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
       modal: false,
       autoHideMenuBar: true,
       backgroundColor: '#0A0A0D',
-      title: 'Discord Login — Vie Launcher',
+      title: trMain('Đăng nhập Discord — Vie Launcher', 'Discord Login — Vie Launcher'),
       webPreferences: {
         partition: OAUTH_PARTITION,
         contextIsolation: true,
@@ -177,7 +188,10 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
       if (err) {
         finish({
           authenticated: false,
-          error: `Đăng nhập Discord bị hủy: ${params.get('error_description') || err}`,
+          error: trMain(
+            `Đăng nhập Discord bị hủy: ${params.get('error_description') || err}`,
+            `Discord sign-in cancelled: ${params.get('error_description') || err}`,
+          ),
         });
         return true;
       }
@@ -185,7 +199,10 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
       const gotState = params.get('state');
       if (!token) return false;
       if (gotState !== state) {
-        finish({ authenticated: false, error: 'Sai mã xác thực OAuth state.' });
+        finish({
+          authenticated: false,
+          error: trMain('Sai mã xác thực OAuth2.', 'OAuth2 state mismatch.'),
+        });
         return true;
       }
       setAccountSecrets(SECRET_SLOT, { accessToken: token });
@@ -194,7 +211,10 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
         .catch((e: unknown) =>
           finish({
             authenticated: false,
-            error: e instanceof Error ? e.message : 'Xác minh Discord thất bại.',
+            error:
+              e instanceof Error
+                ? e.message
+                : trMain('Xác minh Discord thất bại.', 'Discord verification failed.'),
           }),
         );
       return true;
@@ -215,7 +235,10 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
     win.on('closed', () => {
       if (!finished) {
         finished = true;
-        resolve({ authenticated: false, error: 'Đã đóng cửa sổ đăng nhập Discord.' });
+        resolve({
+          authenticated: false,
+          error: trMain('Đã đóng cửa sổ đăng nhập Discord.', 'Discord sign-in window closed.'),
+        });
       }
     });
 
@@ -230,7 +253,10 @@ export async function claimVieFreeLicense(): Promise<{
 }> {
   const token = getAccountSecrets(SECRET_SLOT).accessToken;
   if (!token) {
-    return { ok: false, message: 'Vui lòng đăng nhập Discord trước.' };
+    return {
+      ok: false,
+      message: trMain('Vui lòng đăng nhập Discord trước.', 'Please link your Discord account first.'),
+    };
   }
   const resp = await fetch(`${VIE_API_BASE}/v1/launcher/claim-free`, {
     method: 'POST',
@@ -248,7 +274,11 @@ export async function claimVieFreeLicense(): Promise<{
   const sess = await fetchVieStatus(token).catch(() => undefined);
   return {
     ok: Boolean(resp.ok && body?.ok),
-    message: body?.message || (resp.ok ? 'Đã kích hoạt bản quyền Vie Free.' : 'Không nhận được key Free.'),
+    message:
+      body?.message ||
+      (resp.ok
+        ? trMain('Đã kích hoạt bản quyền Vie Miễn phí.', 'Activated Vie Free license.')
+        : trMain('Không nhận được mã bản quyền Miễn phí.', 'Unable to claim Free license.')),
     session: sess,
   };
 }
@@ -261,14 +291,26 @@ export async function installVieClient(instanceId: string): Promise<{
 }> {
   const token = getAccountSecrets(SECRET_SLOT).accessToken;
   if (!token) {
-    return { ok: false, message: 'Vui lòng đăng nhập Discord trước.' };
+    return {
+      ok: false,
+      message: trMain('Vui lòng đăng nhập Discord trước.', 'Please link your Discord account first.'),
+    };
   }
   const inst = loadInstances().find((i) => i.id === instanceId);
   if (!inst) {
-    return { ok: false, message: 'Không tìm thấy hồ sơ game đang chọn.' };
+    return {
+      ok: false,
+      message: trMain('Không tìm thấy hồ sơ game đang chọn.', 'Selected instance profile not found.'),
+    };
   }
   if (inst.loader !== 'fabric') {
-    return { ok: false, message: 'Vie Client chỉ hỗ trợ hồ sơ dùng Fabric Loader.' };
+    return {
+      ok: false,
+      message: trMain(
+        'Vie Client chỉ hỗ trợ hồ sơ dùng Fabric Loader.',
+        'Vie Client requires a Fabric Loader profile.',
+      ),
+    };
   }
 
   const dlResp = await fetch(`${VIE_API_BASE}/v1/launcher/download-url`, {
@@ -290,7 +332,12 @@ export async function installVieClient(instanceId: string): Promise<{
   if (!dlResp.ok || !dlBody?.ok || !dlBody.data?.url) {
     return {
       ok: false,
-      message: dlBody?.message || 'Không lấy được link tải Vie Client từ server.',
+      message:
+        dlBody?.message ||
+        trMain(
+          'Không lấy được đường dẫn tải Vie Client từ máy chủ.',
+          'Unable to obtain Vie Client download link from server.',
+        ),
     };
   }
 
@@ -299,7 +346,7 @@ export async function installVieClient(instanceId: string): Promise<{
   });
   if (!fileResp.ok) {
     const errText = await fileResp.text().catch(() => '');
-    let msg = `Tải file thất bại (HTTP ${fileResp.status}).`;
+    let msg = trMain(`Tải tệp thất bại (HTTP ${fileResp.status}).`, `Download failed (HTTP ${fileResp.status}).`);
     try {
       const parsed = JSON.parse(errText) as { message?: string };
       if (parsed.message) msg = parsed.message;
@@ -312,7 +359,13 @@ export async function installVieClient(instanceId: string): Promise<{
   const buf = Buffer.from(await fileResp.arrayBuffer());
   // Verify authentic ZIP/JAR magic bytes (PK\x03\x04) and sane minimum size
   if (buf.length < 10240 || buf[0] !== 0x50 || buf[1] !== 0x4b || buf[2] !== 0x03 || buf[3] !== 0x04) {
-    return { ok: false, message: 'Tệp tải về không hợp lệ (không phải tệp JAR chuẩn).' };
+    return {
+      ok: false,
+      message: trMain(
+        'Tệp tải về không hợp lệ (không phải tệp JAR chuẩn).',
+        'Downloaded file is invalid (not a valid JAR archive).',
+      ),
+    };
   }
 
   const disp = fileResp.headers.get('content-disposition') || '';
@@ -336,10 +389,20 @@ export async function installVieClient(instanceId: string): Promise<{
   }
   fs.renameSync(tmpPath, path.join(modsDir, safeName));
 
+  const tierLabel =
+    dlBody.data.tier === 'paid'
+      ? trMain('TRẢ PHÍ', 'PAID')
+      : dlBody.data.tier === 'free'
+        ? trMain('MIỄN PHÍ', 'FREE')
+        : dlBody.data.tier.toUpperCase();
+
   return {
     ok: true,
     filename: safeName,
     tier: dlBody.data.tier,
-    message: `Đã cài đặt ${safeName} (${dlBody.data.tier.toUpperCase()}) vào ${inst.name}.`,
+    message: trMain(
+      `Đã cài đặt ${safeName} (${tierLabel}) vào ${inst.name}.`,
+      `Installed ${safeName} (${tierLabel}) to ${inst.name}.`,
+    ),
   };
 }

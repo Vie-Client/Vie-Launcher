@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { ChevronDown, Download, ExternalLink, FolderOpen, MemoryStick, Play, Volume2 } from 'lucide-react';
 import type { JavaRuntimeInfo, LauncherSettings, SoundTheme } from '@shared/types';
 import { soundEngine } from '../audio/soundEngine';
@@ -42,10 +43,10 @@ export function SettingsPage({
     setInstallingJava(true);
     try {
       const installed = await window.vieLauncher.installTemurinJava(21);
-      onNotify(`Đã cài đặt Java ${installed.versionString}.`);
+      onNotify(t('toastJavaInstalled', { version: installed.versionString }));
       setRuntimes(await window.vieLauncher.detectJavaRuntimes());
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Cài Java 21 thất bại.', true);
+      onNotify(err instanceof Error ? err.message : t('toastJavaInstallFailed'), true);
     } finally {
       setInstallingJava(false);
     }
@@ -65,22 +66,33 @@ export function SettingsPage({
           <div className="flex items-center justify-between gap-4 px-4 py-3">
             <div>
               <div className="text-[13px] font-medium text-ink-primary">{t('languageLabel')}</div>
-              <div className="text-[11px] text-ink-muted">Tiếng Việt / English</div>
+              <div className="text-[11px] text-ink-muted">{t('languageDesc')}</div>
             </div>
-            <div className="flex rounded-lg border border-line bg-well p-0.5">
-              {(['vi', 'en'] as const).map((lang) => (
-                <button
-                  key={lang}
-                  onClick={() => void onUpdateSettings({ language: lang })}
-                  className={`rounded-md px-3 py-1 text-[11px] font-medium transition-colors duration-150 ${
-                    settings?.language === lang
-                      ? 'bg-surface-hover text-ink-primary'
-                      : 'text-ink-muted hover:text-ink-secondary'
-                  }`}
-                >
-                  {lang === 'vi' ? 'Tiếng Việt' : 'English'}
-                </button>
-              ))}
+            <div className="flex rounded-xl border border-white/[0.08] bg-black/35 p-0.5">
+              {(['vi', 'en'] as const).map((lang) => {
+                const active = settings?.language === lang;
+                return (
+                  <button
+                    key={lang}
+                    onClick={() => {
+                      soundEngine.playClick();
+                      void onUpdateSettings({ language: lang });
+                    }}
+                    className={`relative rounded-lg px-3 py-1 text-[11px] font-medium transition-colors ${
+                      active ? 'text-ink-primary' : 'text-ink-muted hover:text-ink-secondary'
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="settingsLangPill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                      />
+                    )}
+                    <span className="relative z-10">{lang === 'vi' ? 'Tiếng Việt' : 'English'}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -174,7 +186,7 @@ export function SettingsPage({
                 <span>{t('soundTestBtn')}</span>
               </button>
             </div>
-            <div className="mb-2.5 flex rounded-lg border border-line bg-well p-0.5">
+            <div className="mb-2.5 flex rounded-xl border border-white/[0.08] bg-black/35 p-0.5">
               {(
                 [
                   { id: 'apple' as SoundTheme, label: t('soundProfileApple') },
@@ -191,11 +203,18 @@ export function SettingsPage({
                       if (opt.id !== 'off') soundEngine.playToggle(true);
                       void onUpdateSettings({ soundTheme: opt.id });
                     }}
-                    className={`flex-1 rounded-md py-1 text-[11px] font-medium transition-colors ${
-                      active ? 'bg-surface-hover text-ink-primary' : 'text-ink-muted hover:text-ink-secondary'
+                    className={`relative flex-1 rounded-lg py-1 text-[11px] font-medium transition-colors ${
+                      active ? 'text-ink-primary' : 'text-ink-muted hover:text-ink-secondary'
                     }`}
                   >
-                    {opt.label}
+                    {active && (
+                      <motion.span
+                        layoutId="settingsSoundPill"
+                        transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                        className="absolute inset-0 rounded-lg bg-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                      />
+                    )}
+                    <span className="relative z-10">{opt.label}</span>
                   </button>
                 );
               })}
@@ -234,30 +253,40 @@ export function SettingsPage({
                 }`}
               />
             </button>
-            {showAdvanced && (
-              <div className="border-t border-line-subtle px-4 py-3.5">
-                <div className="text-[13px] font-medium text-ink-primary">{t('azureClientIdLabel')}</div>
-                <div className="mb-2 text-[11px] text-ink-muted">{t('azureClientIdDesc')}</div>
-                <div className="flex gap-2">
-                  <input
-                    value={azureId}
-                    onChange={(e) => setAzureId(e.target.value)}
-                    placeholder={t('defaultIfEmpty')}
-                    className="h-8 flex-1 rounded-lg border border-line bg-well px-3 font-mono text-xs text-ink-primary placeholder-ink-muted focus:border-bronze focus:outline-none"
-                  />
-                  <button
-                    onClick={() =>
-                      void onUpdateSettings({ azureClientId: azureId.trim() }).then(() =>
-                        onNotify('Đã lưu Azure Client ID.'),
-                      )
-                    }
-                    className="h-8 rounded-lg border border-line bg-surface-hover px-3.5 text-xs font-medium text-ink-primary hover:border-line-strong"
-                  >
-                    {t('saveBtn')}
-                  </button>
-                </div>
-              </div>
-            )}
+            <AnimatePresence initial={false}>
+              {showAdvanced && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden border-t border-white/[0.06]"
+                >
+                  <div className="px-4 py-3.5">
+                    <div className="text-[13px] font-medium text-ink-primary">{t('azureClientIdLabel')}</div>
+                    <div className="mb-2 text-[11px] text-ink-muted">{t('azureClientIdDesc')}</div>
+                    <div className="flex gap-2">
+                      <input
+                        value={azureId}
+                        onChange={(e) => setAzureId(e.target.value)}
+                        placeholder={t('defaultIfEmpty')}
+                        className="h-8 flex-1 rounded-xl border border-white/[0.09] bg-black/35 px-3 font-mono text-xs text-ink-primary placeholder-ink-muted focus:border-white/[0.24] focus:outline-none"
+                      />
+                      <button
+                        onClick={() =>
+                          void onUpdateSettings({ azureClientId: azureId.trim() }).then(() =>
+                            onNotify(t('toastAzureSaved')),
+                          )
+                        }
+                        className="h-8 rounded-xl border border-white/[0.12] bg-white/[0.08] px-3.5 text-xs font-medium text-ink-primary hover:bg-white/[0.14]"
+                      >
+                        {t('saveBtn')}
+                      </button>
+                    </div>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
 
@@ -289,7 +318,7 @@ export function SettingsPage({
                       <div className="truncate font-mono text-[10.5px] text-ink-muted">{rt.path}</div>
                     </div>
                     <span className="shrink-0 rounded bg-well px-1.5 py-0.5 text-[10px] font-medium uppercase text-ink-secondary">
-                      {rt.source}
+                      {rt.source === 'managed' ? t('javaSourceManaged') : t('javaSourceSystem')}
                     </span>
                   </div>
                 ))
@@ -312,7 +341,7 @@ export function SettingsPage({
                 onClick={() =>
                   void window.vieLauncher
                     .trimLauncherMemory()
-                    .then(() => onNotify('Đã giải phóng RAM launcher.'))
+                    .then(() => onNotify(t('toastRamTrimmed')))
                 }
                 className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-white/[0.10] bg-black/35 px-3 text-[11.5px] font-medium text-ink-secondary transition-colors hover:border-jade/40 hover:text-[#6EE7B7]"
               >
@@ -322,16 +351,13 @@ export function SettingsPage({
             </div>
           </div>
 
-          <div className="panel-vie-pass relative overflow-hidden rounded-xl p-4">
-            <div className="pointer-events-none absolute -bottom-4 -right-4 opacity-[0.08]">
-              <VieMark size={92} />
-            </div>
-            <div className="relative z-10 flex items-start gap-3">
-              <VieMark size={36} />
+          <div className="panel-vie-pass rounded-xl p-4">
+            <div className="flex items-start gap-3">
+              <VieMark size={32} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <span className="text-[13.5px] font-semibold text-ink-primary">{t('aboutTitle')}</span>
-                  <span className="rounded bg-jade-soft px-1.5 py-0.5 text-[10px] font-medium text-[#6EE7B7]">
+                  <span className="rounded bg-jade-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#86EFAC]">
                     v1.0.0
                   </span>
                 </div>
@@ -340,7 +366,7 @@ export function SettingsPage({
             </div>
             <button
               onClick={() => void window.vieLauncher.openExternal('https://vieservices.top')}
-              className="relative z-10 mt-3.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.10] bg-black/35 text-[11.5px] font-medium text-ink-primary transition-colors hover:border-bronze/45 hover:text-bronze-bright"
+              className="mt-3.5 inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-well text-[11.5px] font-medium text-ink-primary transition-colors hover:border-line-strong"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>{t('openWebsiteBtn')}</span>

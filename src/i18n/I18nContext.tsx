@@ -1,15 +1,20 @@
 import React, { createContext, useContext } from 'react';
 import type { LanguageCode } from '@shared/types';
-import { getTranslations, type TranslationKey } from './translations';
+import {
+  formatTranslation,
+  getTranslations,
+  type TranslationKey,
+  type TranslationVars,
+} from './translations';
 
-interface I18nValue {
+export interface I18nValue {
   language: LanguageCode;
-  t: (key: TranslationKey) => string;
+  t: (key: TranslationKey, vars?: TranslationVars) => string;
 }
 
-const I18nContext = createContext<I18nValue>({
+export const I18nContext = createContext<I18nValue>({
   language: 'vi',
-  t: (k) => getTranslations('vi')[k],
+  t: (k, vars) => formatTranslation(getTranslations('vi')[k], vars),
 });
 
 export function I18nProvider({
@@ -21,7 +26,12 @@ export function I18nProvider({
 }) {
   const dict = getTranslations(language);
   return (
-    <I18nContext.Provider value={{ language, t: (k) => dict[k] }}>
+    <I18nContext.Provider
+      value={{
+        language,
+        t: (k, vars) => formatTranslation(dict[k], vars),
+      }}
+    >
       {children}
     </I18nContext.Provider>
   );

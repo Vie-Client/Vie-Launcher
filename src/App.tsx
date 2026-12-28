@@ -14,6 +14,7 @@ import type {
   VieInstalledModInfo,
 } from '@shared/types';
 import { I18nProvider } from './i18n/I18nContext';
+import { translate, type TranslationKey, type TranslationVars } from './i18n/translations';
 import { soundEngine } from './audio/soundEngine';
 import { TitleBar } from './components/layout/TitleBar';
 import { Sidebar } from './components/layout/Sidebar';
@@ -56,10 +57,11 @@ export function App() {
   const [runningInstanceId, setRunningInstanceId] = useState<string | null>(null);
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
   const [addAccountOpen, setAddAccountOpen] = useState(false);
+  const [addAccountTab, setAddAccountTab] = useState<AccountProfile['type']>('microsoft');
   const [createInstanceOpen, setCreateInstanceOpen] = useState(false);
   const [editingInstance, setEditingInstance] = useState<InstanceConfig | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
-  const [parallax, setParallax] = useState({ x: 0, y: 0 });
+  const backdropImgRef = useRef<HTMLImageElement | null>(null);
   const [vieSession, setVieSession] = useState<VieClientSession>({ authenticated: false });
   const [vieInstalled, setVieInstalled] = useState<VieInstalledModInfo>({ installed: false });
   const [vieBusy, setVieBusy] = useState(false);
@@ -209,6 +211,7 @@ export function App() {
   const activeAccount = accounts.find((a) => a.active) ?? accounts[0] ?? null;
   const activeInstance = instances.find((i) => i.id === selectedInstanceId) ?? instances[0] ?? null;
   const language = settings?.language ?? 'vi';
+  const tr = (key: TranslationKey, vars?: TranslationVars) => translate(language, key, vars);
   const reduceMotion = Boolean(settings?.reduceMotion);
   const shellPopSpring = {
     type: 'spring' as const,
@@ -242,17 +245,22 @@ export function App() {
       const sess = await window.vieLauncher.loginVieDiscord();
       setVieSession(sess);
       if (sess.authenticated) {
-        const tierLabel = sess.license?.hasKey ? sess.license.tier.toUpperCase() : 'NO LICENSE';
+        const tierLabel = sess.license?.hasKey
+          ? sess.license.tier === 'paid'
+            ? tr('vieTierPaid')
+            : tr('vieTierFree')
+          : tr('vieTierNone');
         notify(
-          language === 'en'
-            ? `Linked Discord @${sess.user?.username ?? ''} (${tierLabel}).`
-            : `Đã liên kết Discord @${sess.user?.username ?? ''} (${tierLabel}).`,
+          tr('toastDiscordLinked', {
+            user: sess.user?.username ?? '',
+            tier: tierLabel,
+          }),
         );
       } else if (sess.error) {
         notify(sess.error, true);
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Discord login failed.', true);
+      notify(err instanceof Error ? err.message : tr('toastDiscordLoginFailed'), true);
     } finally {
       setVieBusy(false);
     }
@@ -267,7 +275,7 @@ export function App() {
         setVieInstalled(await window.vieLauncher.getInstalledVieClient(selectedInstanceId));
       }
       if (sess.authenticated) {
-        notify(language === 'en' ? 'Vie license status refreshed.' : 'Đã làm mới trạng thái bản quyền Vie.');
+        notify(tr('toastVieRefreshed'));
       } else if (sess.error) {
         notify(sess.error, true);
       }
@@ -281,7 +289,7 @@ export function App() {
     try {
       const sess = await window.vieLauncher.logoutVieDiscord();
       setVieSession(sess);
-      notify(language === 'en' ? 'Signed out of Discord.' : 'Đã đăng xuất Discord.');
+      notify(tr('toastDiscordLoggedOut'));
     } finally {
       setVieBusy(false);
     }
@@ -294,7 +302,7 @@ export function App() {
       if (res.session) setVieSession(res.session);
       notify(res.message, !res.ok);
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Claim failed.', true);
+      notify(err instanceof Error ? err.message : tr('toastVieClaimFailed'), true);
     } finally {
       setVieBusy(false);
     }
@@ -310,7 +318,7 @@ export function App() {
       return;
     }
     setVieBusy(true);
-    notify(language === 'en' ? 'Downloading verified vie-loader...' : 'Đang tải vie-loader đã xác minh...');
+    notify(tr('toastVieDownloading'));
     try {
       const res = await window.vieLauncher.installVieClient(selectedInstanceId);
       if (res.ok) {
@@ -320,7 +328,7 @@ export function App() {
         notify(res.message, true);
       }
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Install failed.', true);
+      notify(err instanceof Error ? err.message : tr('toastVieInstallFailed'), true);
     } finally {
       setVieBusy(false);
     }
@@ -348,18 +356,21 @@ export function App() {
       });
       setInstances((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
     }
-    notify('Đã chuyển chế độ tối ưu FPS.');
+    notify(tr('toastPresetSwitched'));
   };
 
   const handleAutoOptimize = async () => {
     setSettings(await window.vieLauncher.autoOptimizeBoost());
-    notify('Đã tối ưu cấu hình C11 & RAM theo phần cứng.');
+    notify(tr('toastAutoOptimized'));
   };
 
   const handleTuneFps = async (inst: InstanceConfig) => {
     const r = await window.vieLauncher.tuneInGameFps(inst.id, inst.boostPreset, false);
-    if (r.ok) notify(`Đã tối ưu ${r.appliedKeys.length} thông số in-game cho ${inst.name}.`);
-    else notify('Tối ưu cấu hình in-game thất bại.', true);
+    if (r.ok) {
+      notify(tr('toastTunedForInstance', { count: r.appliedKeys.length, name: inst.name }));
+    } else {
+      notify(tr('toastTuneInGameFailed'), true);
+    }
   };
 
   const handlePlay = async (instanceId?: string, quickPlayServer?: string) => {
@@ -370,11 +381,11 @@ export function App() {
     }
     if (!activeAccount) {
       setAddAccountOpen(true);
-      notify('Vui lòng thêm tài khoản trước khi chơi.', true);
+      notify(tr('toastNeedAccountBeforePlay'), true);
       return;
     }
     const res = await window.vieLauncher.launchInstance(targetId, quickPlayServer);
-    if (!res.ok) notify(res.error ?? 'Khởi chạy thất bại.', true);
+    if (!res.ok) notify(res.error ?? tr('toastLaunchFailed'), true);
     else setLaunchOverlayMinimized(false);
   };
 
@@ -382,30 +393,42 @@ export function App() {
     await window.vieLauncher.stopRunningGame();
     setRunningInstanceId(null);
     setLaunchProgress(null);
-    notify('Đã dừng tiến trình Minecraft.');
+    notify(tr('toastGameStopped'));
   };
 
   const handleInstallFpsPackQuick = async () => {
     if (!selectedInstanceId) return;
-    notify('Đang cài gói tối ưu FPS...');
+    notify(tr('toastInstallingFpsPack'));
     try {
       const res = await window.vieLauncher.installFpsPack(selectedInstanceId);
-      notify(`Đã cài ${res.installed.length}, bỏ qua ${res.skipped.length}, lỗi ${res.failed.length}.`);
+      const libs = res.librariesInstalled?.length ?? 0;
+      notify(
+        libs > 0
+          ? tr('toastFpsPackInstalledWithLibs', {
+              installed: res.installed.length,
+              libs,
+              skipped: res.skipped.length,
+            })
+          : tr('toastFpsPackInstalled', {
+              installed: res.installed.length,
+              skipped: res.skipped.length,
+            }),
+      );
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Cài gói FPS thất bại.', true);
+      notify(err instanceof Error ? err.message : tr('toastFpsPackFailed'), true);
     }
   };
 
   const handleImportModQuick = async () => {
     if (!selectedInstanceId) return;
     const mod = await window.vieLauncher.importLocalModJar(selectedInstanceId);
-    if (mod) notify(`Đã thêm ${mod.displayName}.`);
+    if (mod) notify(tr('toastModImported', { name: mod.displayName }));
   };
 
   const handleQuickCreateTemplate = async (tpl: 'pvp' | 'shader' | 'vanilla') => {
     const map = {
       pvp: {
-        name: 'Vie PvP 1.21.11',
+        name: tr('tplNamePvp'),
         mcVersion: '1.21.11',
         loader: 'fabric' as const,
         ramMb: Math.min(6144, Math.max(4096, Math.round((hw?.totalRamMb ?? 8192) * 0.4 / 512) * 512)),
@@ -414,7 +437,7 @@ export function App() {
         iconVariant: 'dragon' as const,
       },
       shader: {
-        name: 'Shader & Chill',
+        name: tr('tplNameShader'),
         mcVersion: '1.21.11',
         loader: 'fabric' as const,
         ramMb: Math.min(6144, Math.max(4096, Math.round((hw?.totalRamMb ?? 8192) * 0.4 / 512) * 512)),
@@ -423,7 +446,7 @@ export function App() {
         iconVariant: 'lotus' as const,
       },
       vanilla: {
-        name: 'Clean Vanilla',
+        name: tr('tplNameVanilla'),
         mcVersion: '1.21.11',
         loader: 'vanilla' as const,
         ramMb: 4096,
@@ -437,13 +460,9 @@ export function App() {
       const created = await window.vieLauncher.createInstance(spec);
       setInstances((prev) => [created, ...prev]);
       setSelectedInstanceId(created.id);
-      notify(
-        language === 'en'
-          ? `Created profile ${created.name}.`
-          : `Đã tạo hồ sơ ${created.name}.`,
-      );
+      notify(tr('toastProfileCreated', { name: created.name }));
     } catch (err) {
-      notify(err instanceof Error ? err.message : 'Unable to create profile.', true);
+      notify(err instanceof Error ? err.message : tr('modalErrCreateFailed'), true);
     }
   };
 
@@ -457,7 +476,7 @@ export function App() {
     ? {
         instanceId: activeInstance?.id ?? 'preview',
         stage: 'libraries',
-        message: 'Preparing...',
+        message: tr('launchStageSync'),
         percent: 62,
       }
     : launchProgress ?? {
@@ -472,28 +491,24 @@ export function App() {
       <div
         className="relative flex h-screen flex-col overflow-hidden bg-base text-ink-primary"
         onMouseMove={(e) => {
-          if (reduceMotion) return;
-          const nx = (e.clientX / window.innerWidth - 0.5) * -12;
-          const ny = (e.clientY / window.innerHeight - 0.5) * -12;
-          setParallax({ x: nx, y: ny });
+          if (reduceMotion || !backdropImgRef.current) return;
+          const nx = (e.clientX / window.innerWidth - 0.5) * -10;
+          const ny = (e.clientY / window.innerHeight - 0.5) * -10;
+          backdropImgRef.current.style.transform = `scale(1.1) translate3d(${nx.toFixed(1)}px, ${ny.toFixed(1)}px, 0)`;
         }}
       >
-        {/* Living ambient Minecraft shader world backdrop with subtle cursor parallax */}
+        {/* Zero-re-render GPU vibrancy backdrop giving smoked-glass panels real depth */}
         <div
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
         >
           <img
+            ref={backdropImgRef}
             src={SHADER_SCENES[sceneId]}
             alt=""
-            style={
-              reduceMotion
-                ? undefined
-                : { transform: `scale(1.12) translate3d(${parallax.x.toFixed(1)}px, ${parallax.y.toFixed(1)}px, 0)` }
-            }
-            className="h-full w-full object-cover opacity-[0.17] blur-3xl transition-opacity duration-500 will-change-transform"
+            className="h-full w-full scale-110 object-cover opacity-[0.14] blur-3xl transition-opacity duration-500 will-change-transform"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#09090D]/80 via-[#0A0A0E]/86 to-[#08080B]/94" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#09090D]/82 via-[#0A0A0E]/88 to-[#08080B]/95" />
         </div>
 
         <div className="relative z-10 flex h-screen flex-col overflow-hidden">
@@ -644,7 +659,7 @@ export function App() {
                       onDuplicate={(id) =>
                         void window.vieLauncher.duplicateInstance(id).then((copy) => {
                           setInstances((prev) => [copy, ...prev]);
-                          notify(`Đã nhân bản ${copy.name}.`);
+                          notify(tr('toastProfileDuplicated', { name: copy.name }));
                         })
                       }
                       onDelete={(id) =>
@@ -654,7 +669,7 @@ export function App() {
                             if (selectedInstanceId === id) setSelectedInstanceId(next[0]?.id ?? '');
                             return next;
                           });
-                          notify('Đã xóa hồ sơ.');
+                          notify(tr('toastProfileDeleted'));
                         })
                       }
                     />
@@ -674,14 +689,17 @@ export function App() {
                       onRefreshVie={() => void handleRefreshVie()}
                       onClaimVieFree={() => void handleClaimVieFree()}
                       onInstallVieClient={() => void handleInstallVieClient()}
-                      onOpenAdd={() => setAddAccountOpen(true)}
+                      onOpenAdd={(initialTab) => {
+                        setAddAccountTab(initialTab ?? 'microsoft');
+                        setAddAccountOpen(true);
+                      }}
                       onSelectActive={(id) =>
                         void window.vieLauncher.setActiveAccount(id).then(setAccounts)
                       }
                       onRemove={(id) =>
                         void window.vieLauncher.removeAccount(id).then((next) => {
                           setAccounts(next);
-                          notify('Đã xóa tài khoản.');
+                          notify(tr('toastAccountRemoved'));
                         })
                       }
                       onRefreshAccounts={() => void window.vieLauncher.listAccounts().then(setAccounts)}
@@ -795,10 +813,11 @@ export function App() {
 
         <AddAccountModal
           open={addAccountOpen}
+          initialTab={addAccountTab}
           onClose={() => setAddAccountOpen(false)}
           onAdded={(acc) => {
             void window.vieLauncher.listAccounts().then(setAccounts);
-            notify(`Đã thêm tài khoản ${acc.username}.`);
+            notify(tr('toastAccountAdded', { name: acc.username }));
           }}
         />
 
@@ -809,7 +828,7 @@ export function App() {
           onCreated={(inst) => {
             setInstances((prev) => [inst, ...prev]);
             setSelectedInstanceId(inst.id);
-            notify(`Đã tạo hồ sơ ${inst.name}.`);
+            notify(tr('toastProfileCreated', { name: inst.name }));
           }}
         />
 
@@ -819,7 +838,7 @@ export function App() {
           onClose={() => setEditingInstance(null)}
           onSaved={(updated) => {
             setInstances((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-            notify(`Đã lưu ${updated.name}.`);
+            notify(tr('toastProfileSaved', { name: updated.name }));
           }}
         />
 
@@ -838,19 +857,24 @@ export function App() {
           onSwitchAccount={(id) => {
             void window.vieLauncher.setActiveAccount(id).then((list) => {
               setAccounts(list);
-              notify('Đã chuyển tài khoản.');
+              notify(tr('toastAccountSwitched'));
             });
           }}
           onTurboBoost={() => {
             if (!selectedInstanceId) return;
             soundEngine.playBoostEngage();
             void window.vieLauncher.applyFullStackBoost(selectedInstanceId, 'turbo').then((res) => {
-              notify(`Turbo OK · +${res.modsInstalled.length} mod, ${res.tuneReport.configsTuned?.length ?? 0} tệp config.`);
+              notify(
+                tr('toastTurboDone', {
+                  mods: res.modsInstalled.length,
+                  configs: res.tuneReport.configsTuned?.length ?? 0,
+                }),
+              );
             });
           }}
           onInstallFpsPack={() => void handleInstallFpsPackQuick()}
           onTrimRam={() => {
-            void window.vieLauncher.trimLauncherMemory().then(() => notify('Đã giải phóng RAM launcher.'));
+            void window.vieLauncher.trimLauncherMemory().then(() => notify(tr('toastRamTrimmed')));
           }}
           onToggleSound={() => {
             const nextTheme = (settings?.soundTheme ?? 'apple') === 'off' ? 'apple' : 'off';
@@ -894,22 +918,6 @@ export function App() {
             </motion.div>
           )}
         </AnimatePresence>
-        {/* Golden Singularity Pop Shockwave Burst when Main Screen Windows pop out! */}
-        <AnimatePresence>
-          {revealStage === 'pop' && !reduceMotion && (
-            <motion.div
-              key={`pop-shockwave-${popEpoch}`}
-              aria-hidden="true"
-              initial={{ opacity: 0.9, scale: 0.05 }}
-              animate={{ opacity: 0, scale: 2.45 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.52, ease: [0.16, 1, 0.3, 1] }}
-              style={{ marginBottom: '3%' }}
-              className="pointer-events-none fixed inset-0 z-[95] m-auto h-72 w-72 rounded-full border-2 border-[#FFD670]/75 shadow-[0_0_90px_24px_rgba(245,184,65,0.38)]"
-            />
-          )}
-        </AnimatePresence>
-
         <AnimatePresence>
           {showSplash && (
             <LauncherSplash

@@ -78,9 +78,9 @@ export function RecentServersPanel({
       const next = await window.vieLauncher.pinServer(name, ip, targetInst);
       setServers(next);
       void pingAll(next.map((s) => s.ip));
-      onNotify(`${name} pinned.`);
+      onNotify(t('toastServerPinnedName', { name }));
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Unable to pin server.', true);
+      onNotify(err instanceof Error ? err.message : t('toastServerPinFailed'), true);
     }
   };
 
@@ -98,9 +98,9 @@ export function RecentServersPanel({
       setPinIp('');
       setShowPin(false);
       void pingAll(next.map((s) => s.ip));
-      onNotify('Đã ghim máy chủ.');
+      onNotify(t('toastServerPinned'));
     } catch (err) {
-      onNotify(err instanceof Error ? err.message : 'Không thể ghim máy chủ.', true);
+      onNotify(err instanceof Error ? err.message : t('toastServerPinFailed'), true);
     }
   };
 
@@ -118,8 +118,8 @@ export function RecentServersPanel({
     : servers.slice(0, 6);
 
   return (
-    <section className="panel flex h-full flex-col overflow-hidden rounded-xl">
-      <div className="flex items-center justify-between gap-2 border-b border-line-subtle px-5 py-3">
+    <section className="panel flex h-full flex-col overflow-hidden rounded-2xl">
+      <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3">
         <div className="flex items-center gap-2">
           <Server className="h-4 w-4 text-ink-muted" />
           <h2 className="text-[13px] font-semibold text-ink-primary">{t('recentServersTitle')}</h2>
@@ -154,14 +154,14 @@ export function RecentServersPanel({
           <input
             value={pinName}
             onChange={(e) => setPinName(e.target.value)}
-            placeholder="DonutSMP"
+            placeholder={t('serverNamePlaceholder')}
             className="h-8 rounded-md border border-line bg-surface px-2.5 text-xs text-ink-primary placeholder-ink-muted focus:border-bronze focus:outline-none"
           />
           <input
             value={pinIp}
             onChange={(e) => setPinIp(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && void handlePin()}
-            placeholder="donutsmp.net"
+            placeholder={t('serverIpPlaceholder')}
             className="h-8 rounded-md border border-line bg-surface px-2.5 font-mono text-xs text-ink-primary placeholder-ink-muted focus:border-bronze focus:outline-none"
           />
           <button
@@ -223,7 +223,7 @@ export function RecentServersPanel({
                   ) : (
                     <span className="inline-flex items-center gap-1 text-ink-muted">
                       <WifiOff className="h-3 w-3" />
-                      <span>Offline</span>
+                      <span>{t('serverOfflineBadge')}</span>
                     </span>
                   )
                 ) : (
@@ -243,7 +243,7 @@ export function RecentServersPanel({
                 )}
                 <button
                   onClick={() => onJoinServer(srv.instanceId || selectedInstanceId, srv.ip)}
-                  className="inline-flex h-7 items-center gap-1 rounded-md border border-line bg-surface-hover px-2.5 text-[11px] font-semibold text-ink-primary transition-colors hover:border-crimson hover:bg-crimson hover:text-white"
+                  className="inline-flex h-7 items-center gap-1 rounded-lg border border-white/[0.12] bg-white/[0.07] px-2.5 text-[11px] font-semibold text-ink-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:border-crimson hover:bg-crimson hover:text-white"
                 >
                   <Play className="h-3 w-3 fill-current" />
                   <span>{t('joinNowBtn')}</span>

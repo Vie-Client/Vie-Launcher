@@ -6,6 +6,7 @@ import net from 'node:net';
 import path from 'node:path';
 import type { ServerEntry, ServerPingResult } from '@shared/types';
 import { rustParseServers } from './nativeBridge';
+import { trMain } from './i18nMain';
 import { loadInstances, loadSettings } from './storageService';
 
 function getServersStorePath(): string {
@@ -211,7 +212,9 @@ export function recordServerPlayed(ip: string, name: string, instanceId: string)
 
 export function pinServer(name: string, ip: string, instanceId: string): ServerEntry[] {
   const cleanIp = ip.trim();
-  if (!cleanIp) throw new Error('Địa chỉ IP máy chủ không được để trống.');
+  if (!cleanIp) {
+    throw new Error(trMain('Địa chỉ IP máy chủ không được để trống.', 'Server IP address cannot be empty.'));
+  }
   const inst = loadInstances().find((i) => i.id === instanceId) ?? loadInstances()[0];
   const stored = readStoredServers().filter((s) => s.ip.toLowerCase() !== cleanIp.toLowerCase());
   stored.unshift({

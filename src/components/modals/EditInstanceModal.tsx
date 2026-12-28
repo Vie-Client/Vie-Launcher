@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Save, X } from 'lucide-react';
 import type { BoostPreset, InstanceConfig, LoaderType, MinecraftVersionItem } from '@shared/types';
+import { useI18n } from '../../i18n/I18nContext';
 
 interface EditInstanceModalProps {
   instance: InstanceConfig | null;
@@ -16,6 +17,7 @@ export function EditInstanceModal({
   onClose,
   onSaved,
 }: EditInstanceModalProps) {
+  const { t } = useI18n();
   const [name, setName] = useState('');
   const [mcVersion, setMcVersion] = useState('1.21.11');
   const [loader, setLoader] = useState<LoaderType>('fabric');
@@ -77,22 +79,22 @@ export function EditInstanceModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xl"
           onClick={onClose}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.95, y: 10 }}
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.95, y: 8 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-            className="w-full max-w-xl rounded-xl border border-line bg-[#141419] p-5 shadow-2xl"
+            exit={{ opacity: 0, scale: 0.96, y: 8 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+            className="panel w-full max-w-xl rounded-2xl p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-bold text-ink-primary">Chỉnh Sửa Hồ Sơ Game</h2>
+              <h2 className="text-[16px] font-bold text-ink-primary">{t('modalEditTitle')}</h2>
               <button
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary transition hover:bg-surface-hover hover:text-ink-primary"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink-primary"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -101,22 +103,22 @@ export function EditInstanceModal({
             <div className="space-y-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-secondary">Tên hồ sơ</label>
+                  <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldName')}</label>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-well px-3 py-2 text-xs text-ink-primary placeholder:text-ink-muted focus:border-bronze focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-well px-3 py-2 text-xs text-ink-primary placeholder:text-ink-muted focus:border-bronze focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-secondary">Phiên bản Minecraft</label>
+                  <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldMcVersion')}</label>
                   <select
                     value={mcVersion}
                     onChange={(e) => setMcVersion(e.target.value)}
-                    className="w-full rounded-xl border border-line bg-well px-3 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-well px-3 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
                   >
                     {(versions.length > 0 ? versions.map((v) => v.id) : [mcVersion, '1.21.11', '1.21.4', '1.21.1', '1.20.4']).map((v) => (
-                      <option key={v} value={v} className="bg-[#141419] text-ink-primary">
+                      <option key={v} value={v} className="bg-surface text-ink-primary">
                         {v}
                       </option>
                     ))}
@@ -126,13 +128,13 @@ export function EditInstanceModal({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-secondary">Bộ nạp (Loader)</label>
-                  <div className="grid grid-cols-2 gap-1 rounded-xl border border-line bg-well p-1">
+                  <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldLoader')}</label>
+                  <div className="grid grid-cols-2 gap-1 rounded-lg border border-line bg-well p-1">
                     {(['fabric', 'vanilla'] as LoaderType[]).map((l) => (
                       <button
                         key={l}
                         onClick={() => setLoader(l)}
-                        className={`rounded-lg py-1.5 text-xs font-semibold capitalize transition ${
+                        className={`rounded-md py-1.5 text-xs font-semibold capitalize transition-colors ${
                           loader === l ? 'bg-crimson text-white' : 'text-ink-secondary hover:text-ink-primary'
                         }`}
                       >
@@ -143,15 +145,15 @@ export function EditInstanceModal({
                 </div>
                 {loader === 'fabric' && (
                   <div>
-                    <label className="mb-1 block text-xs font-semibold text-ink-secondary">Phiên bản Fabric</label>
+                    <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldFabricVersion')}</label>
                     <select
                       value={fabricVersion}
                       onChange={(e) => setFabricVersion(e.target.value)}
-                      className="w-full rounded-xl border border-line bg-well px-3 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
+                      className="w-full rounded-lg border border-line bg-well px-3 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
                     >
-                      <option value="" className="bg-[#141419] text-ink-primary">Tự động mới nhất</option>
+                      <option value="" className="bg-surface text-ink-primary">{t('modalAutoLatest')}</option>
                       {fabricList.map((fv) => (
-                        <option key={fv} value={fv} className="bg-[#141419] text-ink-primary">{fv}</option>
+                        <option key={fv} value={fv} className="bg-surface text-ink-primary">{fv}</option>
                       ))}
                     </select>
                   </div>
@@ -160,8 +162,8 @@ export function EditInstanceModal({
 
               <div>
                 <div className="mb-1.5 flex justify-between text-xs">
-                  <span className="font-semibold text-ink-secondary">Dung lượng RAM riêng</span>
-                  <span className="font-mono font-bold text-bronze-bright">{ramMb} MB</span>
+                  <span className="font-medium text-ink-secondary">{t('modalFieldRam')}</span>
+                  <span className="font-mono font-semibold text-bronze-bright">{ramMb} MB</span>
                 </div>
                 <input
                   type="range"
@@ -176,61 +178,61 @@ export function EditInstanceModal({
 
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-secondary">Cấu hình Boost</label>
+                  <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('perfModeLabel')}</label>
                   <select
                     value={preset}
                     onChange={(e) => setPreset(e.target.value as BoostPreset)}
-                    className="w-full rounded-xl border border-line bg-well px-2.5 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-well px-2.5 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
                   >
-                    <option value="turbo" className="bg-[#141419] text-ink-primary">Siêu Tốc PvP</option>
-                    <option value="competitive" className="bg-[#141419] text-ink-primary">Thi Đấu FPS</option>
-                    <option value="balanced" className="bg-[#141419] text-ink-primary">Cân Bằng</option>
-                    <option value="low_end" className="bg-[#141419] text-ink-primary">Máy Yếu</option>
+                    <option value="turbo" className="bg-surface text-ink-primary">{t('turboMode')}</option>
+                    <option value="competitive" className="bg-surface text-ink-primary">{t('competitiveMode')}</option>
+                    <option value="balanced" className="bg-surface text-ink-primary">{t('balancedMode')}</option>
+                    <option value="low_end" className="bg-surface text-ink-primary">{t('lowEndMode')}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-secondary">Rộng (px)</label>
+                  <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldWidth')}</label>
                   <input
                     type="number"
                     value={width}
                     onChange={(e) => setWidth(Number(e.target.value))}
-                    className="w-full rounded-xl border border-line bg-well px-3 py-2 font-mono text-xs text-ink-primary focus:border-bronze focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-well px-3 py-2 font-mono text-xs text-ink-primary focus:border-bronze focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-ink-secondary">Cao (px)</label>
+                  <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldHeight')}</label>
                   <input
                     type="number"
                     value={height}
                     onChange={(e) => setHeight(Number(e.target.value))}
-                    className="w-full rounded-xl border border-line bg-well px-3 py-2 font-mono text-xs text-ink-primary focus:border-bronze focus:outline-none"
+                    className="w-full rounded-lg border border-line bg-well px-3 py-2 font-mono text-xs text-ink-primary focus:border-bronze focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold text-ink-secondary">Cờ JVM tùy chỉnh (tùy chọn)</label>
+                <label className="mb-1 block text-xs font-medium text-ink-secondary">{t('modalFieldCustomJvm')}</label>
                 <input
                   value={customArgs}
                   onChange={(e) => setCustomArgs(e.target.value)}
                   placeholder="-Dfoo=bar"
-                  className="w-full rounded-xl border border-line bg-well px-3 py-2 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-bronze focus:outline-none"
+                  className="w-full rounded-lg border border-line bg-well px-3 py-2 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-bronze focus:outline-none"
                 />
               </div>
 
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   onClick={onClose}
-                  className="rounded-xl border border-line bg-surface px-4 py-2 text-xs font-medium text-ink-secondary transition hover:bg-surface-hover hover:text-ink-primary"
+                  className="rounded-lg border border-line bg-well px-4 py-2 text-xs font-medium text-ink-secondary transition-colors hover:bg-surface-hover hover:text-ink-primary"
                 >
-                  Hủy
+                  {t('cancelBtn')}
                 </button>
                 <button
                   onClick={() => void handleSave()}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-crimson px-5 py-2 text-xs font-bold text-white transition hover:bg-crimson-hover"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-crimson px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-crimson-hover"
                 >
                   <Save className="h-3.5 w-3.5" />
-                  <span>Lưu Hồ Sơ</span>
+                  <span>{t('saveBtn')}</span>
                 </button>
               </div>
             </div>

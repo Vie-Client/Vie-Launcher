@@ -46,53 +46,60 @@ export function LaunchLoadingOverlay({
       animate={{ opacity: 1 }}
       exit={reduceMotion ? undefined : { opacity: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute inset-0 z-40 flex flex-col items-center justify-center px-6 backdrop-blur-md"
+      className="absolute inset-0 z-40 flex flex-col items-center justify-center px-6 backdrop-blur-2xl"
       style={{
         background:
-          'radial-gradient(circle at 50% 42%, rgba(96,16,18,0.42) 0%, rgba(22,6,8,0.86) 44%, rgba(8,5,7,0.96) 100%)',
+          'radial-gradient(circle at 50% 44%, rgba(28,28,36,0.88) 0%, rgba(12,12,17,0.93) 55%, rgba(8,8,12,0.97) 100%)',
       }}
       role="status"
       aria-live="polite"
     >
-      <img
-        src={vieDragonLogo}
-        alt="Vie Client"
-        className={`h-32 w-32 object-contain drop-shadow-[0_14px_32px_rgba(220,38,38,0.28)] ${
-          reduceMotion ? '' : 'vie-dragon-breathe'
-        }`}
-      />
+      <motion.div
+        initial={reduceMotion ? false : { scale: 0.94, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+        className="panel flex w-full max-w-sm flex-col items-center rounded-3xl px-8 py-7"
+      >
+        <img
+          src={vieDragonLogo}
+          alt="Vie Client"
+          className={`h-24 w-24 object-contain drop-shadow-[0_10px_24px_rgba(0,0,0,0.55)] ${
+            reduceMotion ? '' : 'vie-dragon-breathe'
+          }`}
+        />
 
-      <div className="mt-5 text-center">
-        <h2 className="text-[18px] font-bold tracking-tight text-ink-primary">{instanceName}</h2>
-        <p className="mt-1 text-[12px] text-ink-secondary">{stageLabel}</p>
-      </div>
-
-      <div className="mt-5 w-72 max-w-full">
-        <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/10">
-          <motion.div
-            initial={{ width: 0 }}
-            animate={{ width: `${percent}%` }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
-            className="vie-progress-shimmer h-full rounded-full"
-          />
+        <div className="mt-4 text-center">
+          <h2 className="text-[17px] font-bold tracking-tight text-ink-primary">{instanceName}</h2>
+          <p className="mt-1 text-[12px] text-ink-secondary">{stageLabel}</p>
         </div>
-        <div className="mt-1.5 text-right font-mono text-[11px] text-bronze">{percent}%</div>
-      </div>
 
-      <div className="mt-6 flex items-center gap-2.5">
-        <button
-          onClick={onMinimize}
-          className="h-8 rounded-lg border border-white/[0.12] bg-white/[0.04] px-3.5 text-[12px] font-medium text-ink-secondary transition-colors hover:border-white/[0.22] hover:text-ink-primary"
-        >
-          {t('launchHideBg')}
-        </button>
-        <button
-          onClick={onCancel}
-          className="h-8 rounded-lg border border-white/[0.10] bg-transparent px-3.5 text-[12px] font-medium text-ink-muted transition-colors hover:border-crimson/40 hover:bg-crimson-soft/60 hover:text-[#FCA5A5]"
-        >
-          {t('cancelBtn')}
-        </button>
-      </div>
+        <div className="mt-5 w-full">
+          <div className="h-[3px] w-full overflow-hidden rounded-full bg-white/10">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${percent}%` }}
+              transition={{ duration: 0.26, ease: 'easeOut' }}
+              className="vie-progress-shimmer h-full rounded-full"
+            />
+          </div>
+          <div className="mt-1.5 text-right font-mono text-[11px] text-ink-secondary">{percent}%</div>
+        </div>
+
+        <div className="mt-5 flex items-center gap-2.5">
+          <button
+            onClick={onMinimize}
+            className="h-8 rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 text-[12px] font-medium text-ink-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-white/[0.12]"
+          >
+            {t('launchHideBg')}
+          </button>
+          <button
+            onClick={onCancel}
+            className="h-8 rounded-xl border border-white/[0.08] bg-black/30 px-4 text-[12px] font-medium text-ink-secondary transition-colors hover:border-crimson/45 hover:bg-crimson-soft hover:text-[#FCA5A5]"
+          >
+            {t('cancelBtn')}
+          </button>
+        </div>
+      </motion.div>
     </motion.div>
   );
 }

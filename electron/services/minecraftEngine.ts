@@ -31,6 +31,7 @@ import {
   loadSettings,
   saveInstances,
 } from './storageService';
+import { trMain } from './i18nMain';
 import { app } from 'electron';
 
 const MOJANG_MANIFEST_URL = 'https://piston-meta.mojang.com/mc/game/version_manifest_v2.json';
@@ -138,12 +139,19 @@ async function downloadFile(url: string, dest: string, expectedSha1?: string): P
   }
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Tải thất bại (${res.status}): ${url}`);
+  if (!res.ok) {
+    throw new Error(trMain(`Tải thất bại (${res.status}): ${url}`, `Download failed (${res.status}): ${url}`));
+  }
   const buf = Buffer.from(await res.arrayBuffer());
   if (expectedSha1) {
     const hash = crypto.createHash('sha1').update(buf).digest('hex');
     if (hash.toLowerCase() !== expectedSha1.toLowerCase()) {
-      throw new Error(`Sai lệch SHA-1 khi tải ${path.basename(dest)}`);
+      throw new Error(
+        trMain(
+          `Sai lệch SHA-1 khi tải ${path.basename(dest)}`,
+          `SHA-1 checksum mismatch for ${path.basename(dest)}`,
+        ),
+      );
     }
   }
   const tmp = `${dest}.tmp`;
@@ -310,7 +318,14 @@ export async function installTemurinJava(majorVersion: number): Promise<JavaRunt
   const tmpArchive = path.join(os.tmpdir(), `vie-temurin-${majorVersion}-${Date.now()}.zip`);
 
   const res = await fetch(apiUrl);
-  if (!res.ok) throw new Error(`Không thể tải Eclipse Temurin Java ${majorVersion} (HTTP ${res.status}).`);
+  if (!res.ok) {
+    throw new Error(
+      trMain(
+        `Không thể tải Eclipse Temurin Java ${majorVersion} (HTTP ${res.status}).`,
+        `Unable to download Eclipse Temurin Java ${majorVersion} (HTTP ${res.status}).`,
+      ),
+    );
+  }
   fs.writeFileSync(tmpArchive, Buffer.from(await res.arrayBuffer()));
   try {
     fs.rmSync(destDir, { recursive: true, force: true });
@@ -325,7 +340,14 @@ export async function installTemurinJava(majorVersion: number): Promise<JavaRunt
 
   const found = await detectJavaRuntimes();
   const match = found.find((r) => r.majorVersion === majorVersion && r.path.startsWith(destDir));
-  if (!match) throw new Error(`Giải nén Java ${majorVersion} xong nhưng không tìm thấy tệp thực thi.`);
+  if (!match) {
+    throw new Error(
+      trMain(
+        `Giải nén Java ${majorVersion} xong nhưng không tìm thấy tệp thực thi.`,
+        `Extracted Java ${majorVersion}, but could not locate executable.`,
+      ),
+    );
+  }
   return match;
 }
 
@@ -376,7 +398,11 @@ async function ensureAuthlibInjectorJar(sharedDir: string): Promise<string> {
   const dest = path.join(sharedDir, 'authlib-injector.jar');
   if (fs.existsSync(dest)) return dest;
   const metaRes = await fetch(AUTHLIB_INJECTOR_URL);
-  if (!metaRes.ok) throw new Error('Không tải được metadata authlib-injector.');
+  if (!metaRes.ok) {
+    throw new Error(
+      trMain('Không tải được thông tin authlib-injector.', 'Unable to download authlib-injector metadata.'),
+    );
+  }
   const meta = (await metaRes.json()) as { download_url: string };
   await downloadFile(meta.download_url, dest);
   return dest;
@@ -416,11 +442,19 @@ export async function launchInstance(
   options?: { quickPlayServer?: string },
 ): Promise<{ ok: boolean; error?: string }> {
   if (runningChild) {
-    return { ok: false, error: 'Đang có một phiên Minecraft chạy. Hãy dừng trước khi khởi chạy phiên mới.' };
+    return {
+      ok: false,
+      error: trMain(
+        'Đang có một phiên Minecraft chạy. Hãy dừng trước khi khởi chạy phiên mới.',
+        'A Minecraft session is already running. Stop it before starting a new one.',
+      ),
+    };
   }
 
   const inst = loadInstances().find((i) => i.id === instanceId);
-  if (!inst) return { ok: false, error: 'Không tìm thấy hồ sơ game.' };
+  if (!inst) {
+    return { ok: false, error: trMain('Không tìm thấy hồ sơ game.', 'Instance profile not found.') };
+  }
 
   const settings = loadSettings();
   const sharedDir = getSharedGameDataDir();
@@ -439,18 +473,23 @@ export async function launchInstance(
 
   try {
     // 1. Account & token refresh
-    emitProgress('auth', 'Đang xác thực tài khoản...', 6);
+    emitProgress('auth', trMain('Đang xác thực tài khoản...', 'Verifying account...'), 6);
     const accounts = loadAccountsMeta();
     let account: AccountProfile | undefined = accounts.find((a) => a.active) ?? accounts[0];
     if (!account) {
-      throw new Error('Chưa có tài khoản nào. Hãy thêm tài khoản Microsoft, Session Token hoặc Offline trước khi chơi.');
+      throw new Error(
+        trMain(
+          'Chưa có tài khoản nào. Hãy thêm tài khoản Microsoft, mã phiên hoặc tài khoản ngoại tuyến trước khi chơi.',
+          'No account configured. Add a Microsoft, Session Token, or Offline account first.',
+        ),
+      );
     }
     if (
       account.type === 'microsoft' &&
       account.tokenExpiresAt &&
       account.tokenExpiresAt - Date.now() < 15 * 60 * 1000
     ) {
-      emitLog('system', 'Đang tự động làm mới phiên Microsoft...');
+      emitLog('system', trMain('Đang tự động làm mới phiên Microsoft...', 'Refreshing Microsoft session automatically...'));
       account = await refreshMicrosoftAccount(account.id);
     }
     const secrets = getAccountSecrets(account.id);
@@ -458,28 +497,55 @@ export async function launchInstance(
 
     // 2. Java runtime
     const needJava = requiredJavaMajor(inst.mcVersion);
-    emitProgress('java', `Đang tìm kiếm Java ${needJava}...`, 14);
+    emitProgress('java', trMain(`Đang tìm kiếm Java ${needJava}...`, `Locating Java ${needJava}...`), 14);
     let runtimes = await detectJavaRuntimes();
     let javaInfo =
       runtimes.find((r) => settings.customJavaPath && path.normalize(r.path) === path.normalize(settings.customJavaPath)) ??
       runtimes.find((r) => r.majorVersion === needJava) ??
       runtimes.find((r) => r.majorVersion >= needJava);
     if (!javaInfo) {
-      emitProgress('java', `Đang tải Eclipse Temurin Java ${needJava}...`, 18);
-      emitLog('system', `Không tìm thấy Java ${needJava}, đang tải tự động từ Eclipse Adoptium...`);
+      emitProgress('java', trMain(`Đang tải Eclipse Temurin Java ${needJava}...`, `Downloading Eclipse Temurin Java ${needJava}...`), 18);
+      emitLog(
+        'system',
+        trMain(
+          `Không tìm thấy Java ${needJava}, đang tải tự động từ Eclipse Adoptium...`,
+          `Java ${needJava} not found; downloading automatically from Eclipse Adoptium...`,
+        ),
+      );
       javaInfo = await installTemurinJava(needJava);
     }
-    emitLog('system', `Sử dụng Java ${javaInfo.versionString} (${javaInfo.vendor}): ${javaInfo.path}`);
+    emitLog(
+      'system',
+      trMain(
+        `Sử dụng Java ${javaInfo.versionString} (${javaInfo.vendor}): ${javaInfo.path}`,
+        `Using Java ${javaInfo.versionString} (${javaInfo.vendor}): ${javaInfo.path}`,
+      ),
+    );
 
     // 3. Manifest & Fabric profile merge
-    emitProgress('manifest', `Đang tải cấu hình Minecraft ${inst.mcVersion}...`, 26);
+    emitProgress(
+      'manifest',
+      trMain(`Đang tải cấu hình Minecraft ${inst.mcVersion}...`, `Fetching Minecraft ${inst.mcVersion} manifest...`),
+      26,
+    );
     const manifestRes = await fetch(MOJANG_MANIFEST_URL);
-    if (!manifestRes.ok) throw new Error(`Không tải được version manifest (HTTP ${manifestRes.status}).`);
+    if (!manifestRes.ok) {
+      throw new Error(
+        trMain(
+          `Không tải được danh sách phiên bản (HTTP ${manifestRes.status}).`,
+          `Unable to fetch version manifest (HTTP ${manifestRes.status}).`,
+        ),
+      );
+    }
     const manifest = (await manifestRes.json()) as {
       versions: Array<{ id: string; url: string; sha1?: string }>;
     };
     const metaEntry = manifest.versions.find((v) => v.id === inst.mcVersion);
-    if (!metaEntry) throw new Error(`Không tìm thấy phiên bản Minecraft ${inst.mcVersion}.`);
+    if (!metaEntry) {
+      throw new Error(
+        trMain(`Không tìm thấy phiên bản Minecraft ${inst.mcVersion}.`, `Minecraft version ${inst.mcVersion} not found.`),
+      );
+    }
 
     const vanillaJsonPath = path.join(versionsDir, inst.mcVersion, `${inst.mcVersion}.json`);
     await downloadFile(metaEntry.url, vanillaJsonPath, metaEntry.sha1);
@@ -490,15 +556,31 @@ export async function launchInstance(
     let fabricVersionUsed = inst.fabricVersion;
 
     if (inst.loader === 'fabric') {
-      emitProgress('manifest', `Đang tải hồ sơ Fabric cho ${inst.mcVersion}...`, 32);
+      emitProgress(
+        'manifest',
+        trMain(`Đang tải hồ sơ Fabric cho ${inst.mcVersion}...`, `Fetching Fabric profile for ${inst.mcVersion}...`),
+        32,
+      );
       const loaders = fabricVersionUsed ? [fabricVersionUsed] : await fetchFabricLoaders(inst.mcVersion);
       if (!loaders.length) {
-        throw new Error(`Chưa có Fabric Loader hỗ trợ Minecraft ${inst.mcVersion}.`);
+        throw new Error(
+          trMain(
+            `Chưa có Fabric Loader hỗ trợ Minecraft ${inst.mcVersion}.`,
+            `No Fabric Loader build found for Minecraft ${inst.mcVersion}.`,
+          ),
+        );
       }
       fabricVersionUsed = loaders[0];
       const profileUrl = `${FABRIC_META_URL}/versions/loader/${encodeURIComponent(inst.mcVersion)}/${encodeURIComponent(fabricVersionUsed)}/profile/json`;
       const profRes = await fetch(profileUrl);
-      if (!profRes.ok) throw new Error(`Tải hồ sơ Fabric thất bại (HTTP ${profRes.status}).`);
+      if (!profRes.ok) {
+        throw new Error(
+          trMain(
+            `Tải hồ sơ Fabric thất bại (HTTP ${profRes.status}).`,
+            `Failed to fetch Fabric profile (HTTP ${profRes.status}).`,
+          ),
+        );
+      }
       const fabricJson = (await profRes.json()) as VersionJson;
       mainClass = fabricJson.mainClass;
       mergedLibs = [...fabricJson.libraries, ...vanillaJson.libraries];
@@ -507,7 +589,12 @@ export async function launchInstance(
     // 4. Client JAR + libraries
     const clientJarPath = path.join(versionsDir, inst.mcVersion, `${inst.mcVersion}.jar`);
     if (vanillaJson.downloads?.client) {
-      emitProgress('libraries', `Đang tải client Minecraft ${inst.mcVersion}...`, 38, `${inst.mcVersion}.jar`);
+      emitProgress(
+        'libraries',
+        trMain(`Đang tải tệp trò chơi Minecraft ${inst.mcVersion}...`, `Downloading Minecraft ${inst.mcVersion} client...`),
+        38,
+        `${inst.mcVersion}.jar`,
+      );
       await downloadFile(
         vanillaJson.downloads.client.url,
         clientJarPath,
@@ -560,7 +647,15 @@ export async function launchInstance(
       libDone++;
       if (libDone % 5 === 0 || libDone === libTasks.length) {
         const pct = 40 + Math.round((libDone / Math.max(1, libTasks.length)) * 28);
-        emitProgress('libraries', `Đang tải thư viện (${libDone}/${libTasks.length})...`, pct, path.basename(task.dest));
+        emitProgress(
+          'libraries',
+          trMain(
+            `Đang tải thư viện (${libDone}/${libTasks.length})...`,
+            `Downloading libraries (${libDone}/${libTasks.length})...`,
+          ),
+          pct,
+          path.basename(task.dest),
+        );
       }
     });
 
@@ -571,16 +666,28 @@ export async function launchInstance(
     if (verifyList.length > 0) {
       const vr = await verifySha1Batch(verifyList, 6);
       if (vr && vr.failed > 0) {
-        emitLog('warn', `C11 SHA-1 phát hiện ${vr.failed} tệp lệch mã kiểm tra, sẽ tải lại.`);
+        emitLog(
+          'warn',
+          trMain(
+            `C11 SHA-1 phát hiện ${vr.failed} tệp lệch mã kiểm tra, sẽ tải lại.`,
+            `C11 SHA-1 detected ${vr.failed} mismatched files; re-downloading.`,
+          ),
+        );
       } else if (vr) {
-        emitLog('system', `Đã xác minh SHA-1 song song bằng C11: ${vr.matched}/${vr.total} thư viện hợp lệ.`);
+        emitLog(
+          'system',
+          trMain(
+            `Đã xác minh SHA-1 song song bằng C11: ${vr.matched}/${vr.total} thư viện hợp lệ.`,
+            `Verified SHA-1 in parallel via C11: ${vr.matched}/${vr.total} libraries valid.`,
+          ),
+        );
       }
     }
 
     // 5. Assets
     const assetIndexId = vanillaJson.assetIndex?.id ?? vanillaJson.assets ?? inst.mcVersion;
     if (vanillaJson.assetIndex) {
-      emitProgress('assets', 'Đang tải chỉ mục tài nguyên...', 70);
+      emitProgress('assets', trMain('Đang tải chỉ mục tài nguyên...', 'Downloading asset index...'), 70);
       const indexFile = path.join(assetsDir, 'indexes', `${assetIndexId}.json`);
       await downloadFile(vanillaJson.assetIndex.url, indexFile, vanillaJson.assetIndex.sha1);
       const indexJson = JSON.parse(fs.readFileSync(indexFile, 'utf-8')) as {
@@ -601,14 +708,21 @@ export async function launchInstance(
           aDone++;
           if (aDone % 40 === 0 || aDone === missingEntries.length) {
             const pct = 72 + Math.round((aDone / Math.max(1, missingEntries.length)) * 18);
-            emitProgress('assets', `Đang tải tài nguyên game (${aDone}/${missingEntries.length})...`, pct);
+            emitProgress(
+              'assets',
+              trMain(
+                `Đang tải tài nguyên game (${aDone}/${missingEntries.length})...`,
+                `Downloading game assets (${aDone}/${missingEntries.length})...`,
+              ),
+              pct,
+            );
           }
         });
       }
     }
 
     // 6. Extract native libraries via Rust engine (fallback tar)
-    emitProgress('natives', 'Đang giải nén thư viện đồ họa...', 92);
+    emitProgress('natives', trMain('Đang giải nén thư viện đồ họa...', 'Extracting native graphics libraries...'), 92);
     const nativesDir = path.join(versionsDir, inst.mcVersion, 'natives');
     fs.mkdirSync(nativesDir, { recursive: true });
     for (const nJar of nativeJars) {
@@ -636,7 +750,13 @@ export async function launchInstance(
       try {
         const tuned = await rustTuneInGameFps(gameDir, effectiveBoost.preset, false);
         if (tuned.ok) {
-          emitLog('system', `Đã tự động tối ưu ${tuned.configsTuned?.length ?? tuned.appliedKeys.length} tệp cấu hình FPS (${effectiveBoost.preset}).`);
+          emitLog(
+            'system',
+            trMain(
+              `Đã tự động tối ưu ${tuned.configsTuned?.length ?? tuned.appliedKeys.length} tệp cấu hình FPS (${effectiveBoost.preset}).`,
+              `Auto-tuned ${tuned.configsTuned?.length ?? tuned.appliedKeys.length} FPS config files (${effectiveBoost.preset}).`,
+            ),
+          );
         }
       } catch {
         // non-fatal
@@ -693,9 +813,25 @@ export async function launchInstance(
       recordServerPlayed(qpServer, qpServer, inst.id);
     }
 
-    emitProgress('launching', 'Đang khởi chạy Minecraft với nhân tăng tốc C11 + Rust...', 96);
-    emitLog('system', `Khởi chạy ${inst.name} (${inst.mcVersion} / ${inst.loader}) với tài khoản ${account.username}.`);
-    emitLog('system', `Cờ JVM: ${jvmArgs.slice(0, 8).join(' ')} ...`);
+    emitProgress(
+      'launching',
+      trMain(
+        'Đang khởi chạy Minecraft với nhân tăng tốc C11 + Rust...',
+        'Launching Minecraft with C11 + Rust acceleration...',
+      ),
+      96,
+    );
+    emitLog(
+      'system',
+      trMain(
+        `Khởi chạy ${inst.name} (${inst.mcVersion} / ${inst.loader}) với tài khoản ${account.username}.`,
+        `Launching ${inst.name} (${inst.mcVersion} / ${inst.loader}) as ${account.username}.`,
+      ),
+    );
+    emitLog(
+      'system',
+      trMain(`Cờ JVM: ${jvmArgs.slice(0, 8).join(' ')} ...`, `JVM flags: ${jvmArgs.slice(0, 8).join(' ')} ...`),
+    );
 
     const childEnv: NodeJS.ProcessEnv = { ...process.env };
     if (effectiveBoost.gpuDriverEnv !== false) {
@@ -727,7 +863,13 @@ export async function launchInstance(
       const launcherPids = [process.pid, ...app.getAppMetrics().map((m) => m.pid)];
       runningBooster = attachGameBooster(child.pid, settings.boost, launcherPids);
       if (runningBooster) {
-        emitLog('system', `Nhân C11 đã gắn vào tiến trình PID ${child.pid} (HighPriority=${settings.boost.highPriority}, PCore=${settings.boost.pinPCores}, Timer1ms=${settings.boost.timerResolution1ms}, PowerHigh=${settings.boost.highPerfPowerPlan}).`);
+        emitLog(
+          'system',
+          trMain(
+            `Nhân C11 đã gắn vào tiến trình PID ${child.pid} (HighPriority=${settings.boost.highPriority}, PCore=${settings.boost.pinPCores}, Timer1ms=${settings.boost.timerResolution1ms}, PowerHigh=${settings.boost.highPerfPowerPlan}).`,
+            `C11 booster attached to PID ${child.pid} (HighPriority=${settings.boost.highPriority}, PCore=${settings.boost.pinPCores}, Timer1ms=${settings.boost.timerResolution1ms}, PowerHigh=${settings.boost.highPerfPowerPlan}).`,
+          ),
+        );
       }
     }
 
@@ -756,16 +898,32 @@ export async function launchInstance(
           recordServerPlayed(rep.logLatestServer, rep.logLatestServer, inst.id);
         }
       });
-      emitLog('system', `Minecraft đã thoát (mã trạng thái: ${code ?? 'unknown'}).`);
+      emitLog(
+        'system',
+        trMain(
+          `Minecraft đã thoát (mã trạng thái: ${code ?? 'không rõ'}).`,
+          `Minecraft exited (code: ${code ?? 'unknown'}).`,
+        ),
+      );
       runningChild = null;
       runningBooster = null;
       runningInstanceId = null;
       callbacks.onStateChange?.(null);
-      emitProgress('exited', `Phiên chơi đã kết thúc (mã ${code ?? 0}).`, 0);
+      emitProgress(
+        'exited',
+        trMain(`Phiên chơi đã kết thúc (mã ${code ?? 0}).`, `Session ended (code ${code ?? 0}).`),
+        0,
+      );
     });
 
     child.on('error', (err) => {
-      emitLog('error', `Không thể khởi chạy tiến trình Java: ${err.message}`);
+      emitLog(
+        'error',
+        trMain(
+          `Không thể khởi chạy tiến trình Java: ${err.message}`,
+          `Failed to start Java process: ${err.message}`,
+        ),
+      );
       runningChild = null;
       runningBooster = null;
       runningInstanceId = null;
@@ -773,10 +931,13 @@ export async function launchInstance(
       emitProgress('error', err.message, 0);
     });
 
-    emitProgress('running', `Đang chạy ${inst.name}`, 100);
+    emitProgress('running', trMain(`Đang chạy ${inst.name}`, `Running ${inst.name}`), 100);
     return { ok: true };
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Lỗi không xác định khi khởi chạy Minecraft.';
+    const msg =
+      err instanceof Error
+        ? err.message
+        : trMain('Lỗi không xác định khi khởi chạy Minecraft.', 'Unexpected error while launching Minecraft.');
     emitLog('error', msg);
     emitProgress('error', msg, 0);
     return { ok: false, error: msg };

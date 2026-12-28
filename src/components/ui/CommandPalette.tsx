@@ -20,6 +20,7 @@ import {
 import type { AccountProfile, InstanceConfig, NavPage } from '@shared/types';
 import { soundEngine } from '../../audio/soundEngine';
 import { useI18n } from '../../i18n/I18nContext';
+import { getAccountTypeLabel } from '../../i18n/translations';
 
 interface CommandAction {
   id: string;
@@ -79,7 +80,7 @@ export function CommandPalette({
         id: 'act-turbo',
         group: t('cmdGroupQuick'),
         label: t('cmdTurboBoost'),
-        hint: 'Turbo PvP',
+        hint: t('turboMode'),
         icon: Flame,
         onRun: onTurboBoost,
       },
@@ -87,7 +88,7 @@ export function CommandPalette({
         id: 'act-fpspack',
         group: t('cmdGroupQuick'),
         label: t('cmdInstallFpsPack'),
-        hint: '13 Mods',
+        hint: t('cmdHintFpsMods'),
         icon: Blocks,
         onRun: onInstallFpsPack,
       },
@@ -123,7 +124,7 @@ export function CommandPalette({
         id: `acc-${acc.id}`,
         group: t('cmdGroupAccounts'),
         label: acc.username,
-        hint: acc.active ? t('activeLabel') : acc.type,
+        hint: acc.active ? t('activeLabel') : getAccountTypeLabel(acc.type, t),
         icon: UserRound,
         onRun: () => onSwitchAccount(acc.id),
       });

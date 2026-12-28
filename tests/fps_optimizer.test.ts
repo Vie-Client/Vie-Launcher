@@ -66,11 +66,17 @@ describe('FPS Optimizer', () => {
     expect(clampRamMb(512, 8192)).toBe(1536);
   });
 
-  it('ships 13 curated FPS mods and computes bounded 0-100 boost score', () => {
-    expect(CURATED_FPS_MOD_SLUGS.length).toBe(13);
+  it('ships 15 verified compatible FPS mods + required libraries and computes bounded 0-100 boost score', () => {
+    expect(CURATED_FPS_MOD_SLUGS.length).toBe(15);
+    expect(CURATED_FPS_MOD_SLUGS).toContain('fabric-api');
+    expect(CURATED_FPS_MOD_SLUGS).toContain('cloth-config');
+    expect(CURATED_FPS_MOD_SLUGS).toContain('placeholder-api');
+    expect(CURATED_FPS_MOD_SLUGS).toContain('sodium');
     expect(CURATED_FPS_MOD_SLUGS).toContain('moreculling');
-    expect(CURATED_FPS_MOD_SLUGS).toContain('c2me-fabric');
-    expect(CURATED_FPS_MOD_SLUGS).toContain('noisium');
+    expect(CURATED_FPS_MOD_SLUGS).toContain('reeses-sodium-options');
+    expect(CURATED_FPS_MOD_SLUGS).toContain('modmenu');
+    expect(CURATED_FPS_MOD_SLUGS).not.toContain('c2me-fabric');
+    expect(CURATED_FPS_MOD_SLUGS).not.toContain('noisium');
 
     const fullBoost = {
       ...recommendBoostSettings(highSpecHw),
@@ -91,7 +97,7 @@ describe('FPS Optimizer', () => {
         appliedKeys: [],
         configsTuned: ['a', 'b', 'c', 'd', 'e', 'f'],
       },
-      13,
+      CURATED_FPS_MOD_SLUGS.length,
     );
     expect(score).toBe(100);
   });

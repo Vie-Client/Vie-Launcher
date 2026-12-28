@@ -9,6 +9,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import dragonHeadUrl from '../../assets/vie-dragon-head.glb';
 import vieDragonLogo from '../../assets/vie-logo.png';
 import { soundEngine } from '../../audio/soundEngine';
+import { useI18n } from '../../i18n/I18nContext';
 import { createDragonScaleTextures } from './dragonScaleTextures';
 
 interface DragonIntro3DProps {
@@ -109,6 +110,7 @@ function createLegRig(
 }
 
 export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: DragonIntro3DProps) {
+  const { t } = useI18n();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const titleWrapRef = useRef<HTMLDivElement | null>(null);
   const completeRef = useRef(onComplete);
@@ -873,7 +875,7 @@ export function DragonIntro3D({ seekTimeSec = null, onComplete, onWebGlError }: 
         </h1>
         <div className="mt-1.5 flex items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.34em] text-[#D4A94E]/85">
           <span className="h-px w-8 bg-[#D4A94E]/50" />
-          <span>Native Performance · Vietnam</span>
+          <span>{t('dragonIntroTagline')}</span>
           <span className="h-px w-8 bg-[#D4A94E]/50" />
         </div>
       </div>

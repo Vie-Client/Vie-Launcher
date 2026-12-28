@@ -5,6 +5,7 @@ import type { AccountProfile, LanguageCode } from '@shared/types';
 import { soundEngine } from '../../audio/soundEngine';
 import { VieMark } from '../heritage/VietnameseMotifs';
 import { useI18n } from '../../i18n/I18nContext';
+import { getAccountTypeLabel } from '../../i18n/translations';
 
 interface TitleBarProps {
   accounts: AccountProfile[];
@@ -46,7 +47,7 @@ export function TitleBar({
   }, []);
 
   return (
-    <header className="drag-region flex h-10 shrink-0 items-center justify-between border-b border-white/[0.06] bg-[#0B0B10]/82 pl-3.5 pr-0 backdrop-blur-xl">
+    <header className="drag-region flex h-10 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#0B0B10]/78 pl-3.5 pr-0 backdrop-blur-2xl">
       {/* Left: Open-form VieMark + wordmark */}
       <div className="flex items-center gap-2">
         <VieMark size={20} />
@@ -138,8 +139,8 @@ export function TitleBar({
                           <div className="truncate text-[12px] font-medium text-ink-primary">
                             {acc.username}
                           </div>
-                          <div className="text-[10px] capitalize text-ink-muted">
-                            {acc.type.replace('_', ' ')}
+                          <div className="text-[10px] text-ink-muted">
+                            {getAccountTypeLabel(acc.type, t)}
                           </div>
                         </div>
                         {acc.active && <Check className="h-3.5 w-3.5 shrink-0 text-jade" />}
@@ -183,21 +184,21 @@ export function TitleBar({
         <button
           onClick={() => void window.vieLauncher.minimizeWindow()}
           className="flex h-10 w-11 items-center justify-center text-ink-secondary transition-colors hover:bg-white/[0.06] hover:text-ink-primary"
-          aria-label="Minimize"
+          aria-label={t('winMinimizeAria')}
         >
           <Minus className="h-3.5 w-3.5" />
         </button>
         <button
           onClick={() => void window.vieLauncher.maximizeWindow()}
           className="flex h-10 w-11 items-center justify-center text-ink-secondary transition-colors hover:bg-white/[0.06] hover:text-ink-primary"
-          aria-label="Maximize"
+          aria-label={t('winMaximizeAria')}
         >
           <Square className="h-3 w-3" />
         </button>
         <button
           onClick={() => void window.vieLauncher.closeWindow()}
           className="flex h-10 w-11 items-center justify-center text-ink-secondary transition-colors hover:bg-crimson hover:text-white"
-          aria-label="Close"
+          aria-label={t('winCloseAria')}
         >
           <X className="h-3.5 w-3.5" />
         </button>

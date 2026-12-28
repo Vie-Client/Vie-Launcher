@@ -85,6 +85,7 @@ import {
   saveInstances,
   saveSettings,
 } from './services/storageService';
+import { trMain } from './services/i18nMain';
 import {
   claimVieFreeLicense,
   getInstalledVieClient,
@@ -113,6 +114,28 @@ function resolveAssetPath(filename: string): string {
   return candidates[1];
 }
 
+function refreshTrayMenu(): void {
+  if (!tray) return;
+  const menu = Menu.buildFromTemplate([
+    {
+      label: trMain('Mở Vie Launcher', 'Open Vie Launcher'),
+      click: () => {
+        mainWindow?.show();
+        mainWindow?.focus();
+      },
+    },
+    { type: 'separator' },
+    {
+      label: trMain('Thoát hoàn toàn', 'Quit Vie Launcher'),
+      click: () => {
+        stopRunningGame();
+        app.quit();
+      },
+    },
+  ]);
+  tray.setContextMenu(menu);
+}
+
 function createTray(): void {
   if (isSmokeTest || tray) return;
   try {
@@ -120,24 +143,7 @@ function createTray(): void {
     const img = fs.existsSync(iconFile) ? nativeImage.createFromPath(iconFile) : nativeImage.createEmpty();
     tray = new Tray(img);
     tray.setToolTip('Vie Launcher');
-    const menu = Menu.buildFromTemplate([
-      {
-        label: 'Mở Vie Launcher',
-        click: () => {
-          mainWindow?.show();
-          mainWindow?.focus();
-        },
-      },
-      { type: 'separator' },
-      {
-        label: 'Thoát hoàn toàn',
-        click: () => {
-          stopRunningGame();
-          app.quit();
-        },
-      },
-    ]);
-    tray.setContextMenu(menu);
+    refreshTrayMenu();
     tray.on('double-click', () => {
       mainWindow?.show();
       mainWindow?.focus();
@@ -156,7 +162,7 @@ function createMainWindow(): void {
     minHeight: 680,
     frame: false,
     show: !isSmokeTest,
-    backgroundColor: '#0A0A0D',
+    backgroundColor: '#0B0C0F',
     icon: fs.existsSync(iconFile) ? iconFile : undefined,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -184,7 +190,7 @@ function createMainWindow(): void {
         await new Promise((r) => setTimeout(r, 900));
         await mainWindow!.webContents.executeJavaScript('window.__vieShowSplash?.(false)');
         await new Promise((r) => setTimeout(r, 420));
-        const pages = ['settings', 'home', 'vie', 'instances', 'accounts', 'skins', 'boost'];
+        const pages = ['settings', 'home', 'vie', 'instances', 'mods', 'accounts', 'skins', 'boost'];
         for (const p of pages) {
           await mainWindow!.webContents.executeJavaScript(`window.__vieSetPage?.("${p}")`);
           await new Promise((r) => setTimeout(r, 520));
@@ -336,6 +342,9 @@ function registerIpcHandlers(): void {
       boost: { ...cur.boost, ...(partial.boost ?? {}) },
     };
     saveSettings(next);
+    if (partial.language && partial.language !== cur.language) {
+      refreshTrayMenu();
+    }
     return next;
   });
   ipcMain.handle('boost:update', (_e, partial: Partial<BoostSettings>) => {
@@ -507,11 +516,11 @@ function registerIpcHandlers(): void {
   ipcMain.handle('instances:duplicate', (_e, id: string) => {
     const all = loadInstances();
     const orig = all.find((i) => i.id === id);
-    if (!orig) throw new Error('Không tìm thấy hồ sơ để nhân bản.');
+    if (!orig) throw new Error(trMain('Không tìm thấy hồ sơ để nhân bản.', 'Profile not found to duplicate.'));
     const copy: InstanceConfig = {
       ...orig,
       id: `${orig.id}-copy-${crypto.randomBytes(2).toString('hex')}`,
-      name: `${orig.name} (Bản sao)`,
+      name: `${orig.name} (${trMain('Bản sao', 'Copy')})`,
       createdAt: Date.now(),
       playTimeMinutes: 0,
     };
