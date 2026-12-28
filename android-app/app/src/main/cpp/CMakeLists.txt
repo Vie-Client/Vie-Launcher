@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(vie_boost_jni LANGUAGES C)
 
-set(CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../native/vie_boost_core")
-set(JNI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../../platforms/android/jni")
+set(CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../native/vie_boost_core")
+set(JNI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../../../platforms/android/jni")
 
 add_library(vie_boost_jni SHARED
     "${CORE_DIR}/src/hw_probe.c"

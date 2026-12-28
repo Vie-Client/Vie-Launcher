@@ -855,7 +855,13 @@ export async function launchInstance(
       ? [javaInfo.path, ...jvmArgs, ...gameArgs]
       : [...jvmArgs, ...gameArgs];
     if (useGameMode) {
-      emitLog('system', 'Đã kích hoạt Feral GameMode (/usr/bin/gamemoderun) cho Minecraft.');
+      emitLog(
+        'system',
+        trMain(
+          'Đã kích hoạt Feral GameMode (/usr/bin/gamemoderun) cho Minecraft.',
+          'Enabled Feral GameMode (/usr/bin/gamemoderun) for Minecraft.',
+        ),
+      );
     }
 
     const child = spawn(spawnCmd, spawnArgs, {

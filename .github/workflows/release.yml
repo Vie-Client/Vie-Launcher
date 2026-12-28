@@ -5,30 +5,54 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish (e.g. v1.0.0)'
+        required: false
+        default: 'v1.0.0'
+        type: string
 
 permissions:
   contents: write
 
 jobs:
-  build:
+  build-desktop:
+    name: Build Desktop (${{ matrix.target }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            platform: win
-            pack_cmd: npx electron-builder --win --x64
-          - os: ubuntu-latest
-            platform: linux
-            pack_cmd: npx electron-builder --linux AppImage
-          - os: macos-latest
-            platform: mac
-            pack_cmd: npx electron-builder --mac dmg
+          - target: windows-x64
+            os: windows-latest
+            arch: x64
+            native_cmd: python tools/build_native.py --arch x64
+            pack_cmd: npx electron-builder --win --x64 --publish never
+          - target: linux-x64
+            os: ubuntu-latest
+            arch: x64
+            native_cmd: python3 tools/build_native.py --arch x64
+            pack_cmd: npx electron-builder --linux AppImage deb --x64 --publish never
+          - target: macos-arm64
+            os: macos-latest
+            arch: arm64
+            rust_target: aarch64-apple-darwin
+            native_cmd: python3 tools/build_native.py --arch arm64
+            pack_cmd: CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg zip --arm64 --publish never
+          - target: macos-x64
+            os: macos-latest
+            arch: x64
+            rust_target: x86_64-apple-darwin
+            native_cmd: python3 tools/build_native.py --arch x64
+            pack_cmd: CSC_IDENTITY_AUTO_DISCOVERY=false npx electron-builder --mac dmg zip --x64 --publish never
 
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build build-essential
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -41,14 +65,15 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Add Rust target for macOS
+        if: matrix.rust_target != ''
+        run: rustup target add ${{ matrix.rust_target }}
+
       - name: Install dependencies
         run: npm ci
 
-      - name: Build C11 native boost core
-        run: python tools/build_native.py
-
-      - name: Build branding icons
-        run: python tools/build_branding.py
+      - name: Build native C11 + Rust engines
+        run: ${{ matrix.native_cmd }}
 
       - name: Typecheck & build app
         run: npm run build
@@ -57,16 +82,120 @@ jobs:
         run: npm test
 
       - name: Package installer
+        shell: bash
         run: ${{ matrix.pack_cmd }}
 
-      - name: Generate SHA256SUMS
+      - name: Collect release artifacts
         shell: bash
         run: |
-          cd release
-          sha256sum * > SHA256SUMS-${{ matrix.platform }}.txt || shasum -a 256 * > SHA256SUMS-${{ matrix.platform }}.txt
+          mkdir -p release-out
+          shopt -s nullglob
+          for f in release/*.exe release/*.AppImage release/*.deb release/*.dmg release/*.zip; do
+            cp "$f" release-out/
+          done
+          ls -lh release-out/
+          test -n "$(ls -A release-out/)"
 
-      - name: Upload artifacts
+      - name: Upload desktop artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: vie-launcher-${{ matrix.platform }}
-          path: release/*
+          name: desktop-${{ matrix.target }}
+          path: release-out/*
+          if-no-files-found: error
+
+  build-android:
+    name: Build Android (arm64-v8a)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK, NDK, and CMake
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Setup Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+
+      - name: Assemble Android release APK
+        run: gradle -p android-app assembleRelease --no-daemon
+
+      - name: Align and sign APK
+        shell: bash
+        run: |
+          mkdir -p release-out
+          VERSION="$(node -p "require('./package.json').version")"
+          OUT_APK="release-out/Vie-Launcher-${VERSION}-android-arm64.apk"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          UNSIGNED_APK="android-app/app/build/outputs/apk/release/app-release-unsigned.apk"
+          SIGNED_APK="android-app/app/build/outputs/apk/release/app-release.apk"
+
+          if [ -f "$SIGNED_APK" ]; then
+            cp "$SIGNED_APK" "$OUT_APK"
+          elif [ -f "$UNSIGNED_APK" ]; then
+            keytool -genkeypair -v \
+              -keystore "$RUNNER_TEMP/vie-release.jks" \
+              -alias vie \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass vieclient -keypass vieclient \
+              -dname "CN=Vie Launcher, O=Vie Client, C=VN"
+            "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$RUNNER_TEMP/aligned.apk"
+            "$BUILD_TOOLS/apksigner" sign \
+              --ks "$RUNNER_TEMP/vie-release.jks" \
+              --ks-key-alias vie \
+              --ks-pass pass:vieclient \
+              --key-pass pass:vieclient \
+              --out "$OUT_APK" \
+              "$RUNNER_TEMP/aligned.apk"
+            "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+          else
+            echo "No release APK found!"
+            ls -la android-app/app/build/outputs/apk/release/ || true
+            exit 1
+          fi
+          ls -lh release-out/
+
+      - name: Upload Android artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-arm64
+          path: release-out/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [build-desktop, build-android]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-all
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS.txt
+        shell: bash
+        run: |
+          cd release-all
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v1.0.0' }}
+          name: Vie Launcher ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v1.0.0' }}
+          generate_release_notes: true
+          files: release-all/*
