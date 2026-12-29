@@ -134,6 +134,14 @@ def patch_app_build_gradle(app_dir: Path) -> None:
         "applicationId",
     )
 
+    # Fix getKeyFromLocal so empty env strings (unset GitHub Secrets) fall back to defaults
+    text = replace_required(
+        text,
+        '    val key = System.getenv(envKey)',
+        '    val key = System.getenv(envKey)?.takeIf { it.isNotBlank() }',
+        "getKeyFromLocal blank env guard",
+    )
+
     # Configure release signing keystore with safe CI defaults
     old_release_sign = '''        create("releaseBuild") {
             storeFile = file("zalith_launcher.jks")
@@ -416,7 +424,12 @@ def build_apk(arch: str, variant: str) -> Path:
     if os.name != "nt":
         os.chmod(gradlew, 0o755)
     task = f"ZalithLauncher:assemble{variant}"
-    run([str(gradlew), task, f"-Darch={arch}", "--no-daemon"], cwd=WORK_DIR)
+    build_env = os.environ.copy()
+    if not build_env.get("STORE_PASSWORD", "").strip():
+        build_env["STORE_PASSWORD"] = "vieclient"
+    if not build_env.get("KEY_PASSWORD", "").strip():
+        build_env["KEY_PASSWORD"] = build_env["STORE_PASSWORD"]
+    run([str(gradlew), task, f"-Darch={arch}", "--no-daemon"], cwd=WORK_DIR, env=build_env)
 
     apk_dir = WORK_DIR / "ZalithLauncher" / "build" / "outputs" / "apk" / variant.lower()
     apks = sorted(apk_dir.glob("*.apk"))
