@@ -13,3 +13,7 @@ scratch/
 Thumbs.db
 .env
 .env.*
+android-app/.upstream-zalith2/
+android-app/build-out/
+*.jks
+*.apk

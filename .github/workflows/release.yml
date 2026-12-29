@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to publish (e.g. v1.0.0)'
+        description: 'Release tag to publish (e.g. v1.1.0)'
         required: false
-        default: 'v1.0.0'
+        default: 'v1.1.0'
         type: string
 
 permissions:
@@ -106,17 +106,26 @@ jobs:
   build-android:
     name: Build Android (arm64-v8a)
     runs-on: ubuntu-latest
+    env:
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup JDK 17
+      - name: Setup JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
-      - name: Install Android SDK, NDK, and CMake
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Setup Android SDK & NDK (Zalith 2 engine)
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
@@ -128,49 +137,26 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
-          "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" "ndk;27.0.12077973" "cmake;3.22.1"
+          "$SDKMGR" --sdk_root="$SDK_ROOT" "ndk;25.2.9519653"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/25.2.9519653" >> "$GITHUB_ENV"
 
-      - name: Setup Gradle 8.11.1
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: 8.11.1
+      - name: Assemble & Build Vie Launcher Mobile (Zalith 2 + Vie Overlay)
+        shell: bash
+        run: python3 android-app/tools/assemble_vie_mobile.py --build-release --arch arm64
 
-      - name: Assemble Android release APK
-        run: gradle -p android-app assembleRelease --no-daemon
-
-      - name: Align and sign APK
+      - name: Verify & Collect APK
         shell: bash
         run: |
           mkdir -p release-out
-          VERSION="$(node -p "require('./package.json').version")"
-          OUT_APK="release-out/Vie-Launcher-${VERSION}-android-arm64.apk"
-          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
-          UNSIGNED_APK="android-app/app/build/outputs/apk/release/app-release-unsigned.apk"
-          SIGNED_APK="android-app/app/build/outputs/apk/release/app-release.apk"
-
-          if [ -f "$SIGNED_APK" ]; then
-            cp "$SIGNED_APK" "$OUT_APK"
-          elif [ -f "$UNSIGNED_APK" ]; then
-            keytool -genkeypair -v \
-              -keystore "$RUNNER_TEMP/vie-release.jks" \
-              -alias vie \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass vieclient -keypass vieclient \
-              -dname "CN=Vie Launcher, O=Vie Client, C=VN"
-            "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" "$RUNNER_TEMP/aligned.apk"
-            "$BUILD_TOOLS/apksigner" sign \
-              --ks "$RUNNER_TEMP/vie-release.jks" \
-              --ks-key-alias vie \
-              --ks-pass pass:vieclient \
-              --key-pass pass:vieclient \
-              --out "$OUT_APK" \
-              "$RUNNER_TEMP/aligned.apk"
-            "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
-          else
-            echo "No release APK found!"
-            ls -la android-app/app/build/outputs/apk/release/ || true
-            exit 1
-          fi
+          cp android-app/build-out/Vie-Launcher-*.apk release-out/
+          APKSIGNER="$(ls -1 "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -n 1 || true)"
+          for apk in release-out/*.apk; do
+            if [ -n "$APKSIGNER" ]; then
+              "$APKSIGNER" verify "$apk"
+            else
+              jarsigner -verify "$apk"
+            fi
+          done
           ls -lh release-out/
 
       - name: Upload Android artifact
@@ -201,7 +187,7 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v1.0.0' }}
-          name: Vie Launcher ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v1.0.0' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v1.1.0' }}
+          name: Vie Launcher ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || inputs.tag || 'v1.1.0' }}
           generate_release_notes: true
           files: release-all/*
