@@ -21,6 +21,15 @@ const DISCORD_CLIENT_ID = '1498673769944711208';
 const DISCORD_REDIRECT_URI = 'https://vieservices.top/login';
 const SECRET_SLOT = '__vie_discord__';
 const OAUTH_PARTITION = 'persist:vie-discord-oauth';
+let activeDiscordLoginWin: BrowserWindow | null = null;
+
+function cleanChromeUserAgent(rawUa: string): string {
+  return rawUa
+    .replace(/\s*Electron\/[^\s]+/gi, '')
+    .replace(/\s*vie-launcher\/[^\s]+/gi, '')
+    .replace(/\s*Vie\s*Launcher\/[^\s]+/gi, '')
+    .trim();
+}
 
 function getPlatformTag(): 'windows' | 'macos' | 'linux' {
   if (process.platform === 'win32') return 'windows';
@@ -143,6 +152,17 @@ export async function logoutVieDiscord(): Promise<VieClientSession> {
 }
 
 export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<VieClientSession> {
+  if (activeDiscordLoginWin && !activeDiscordLoginWin.isDestroyed()) {
+    activeDiscordLoginWin.focus();
+    return Promise.resolve({
+      authenticated: false,
+      error: trMain(
+        'Cửa sổ đăng nhập Discord đang mở. Vui lòng hoàn tất trong cửa sổ đó.',
+        'Discord sign-in window is already open. Please finish signing in there.',
+      ),
+    });
+  }
+
   return new Promise((resolve) => {
     const state = crypto.randomBytes(16).toString('hex');
     const authUrl =
@@ -154,9 +174,10 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
       `&state=${encodeURIComponent(state)}`;
 
     let finished = false;
+    const oauthSession = session.fromPartition(OAUTH_PARTITION);
     const win = new BrowserWindow({
-      width: 500,
-      height: 720,
+      width: 520,
+      height: 740,
       parent: parentWindow ?? undefined,
       modal: false,
       autoHideMenuBar: true,
@@ -169,11 +190,23 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
         sandbox: true,
       },
     });
+    activeDiscordLoginWin = win;
+    win.webContents.setUserAgent(cleanChromeUserAgent(win.webContents.getUserAgent()));
+
+    const cleanup = () => {
+      try {
+        oauthSession.webRequest.onBeforeRedirect(null);
+      } catch {
+        // ignore
+      }
+      if (activeDiscordLoginWin === win) activeDiscordLoginWin = null;
+      if (!win.isDestroyed()) win.destroy();
+    };
 
     const finish = (result: VieClientSession) => {
       if (finished) return;
       finished = true;
-      if (!win.isDestroyed()) win.destroy();
+      cleanup();
       resolve(result);
     };
 
@@ -220,6 +253,21 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
       return true;
     };
 
+    // Intercept Location header before vieservices.top/login SPA clears #access_token fragment
+    oauthSession.webRequest.onBeforeRedirect(
+      { urls: ['https://discord.com/*', 'https://vieservices.top/*'] },
+      (details) => {
+        if (details.redirectURL) inspectUrl(details.redirectURL);
+      },
+    );
+
+    win.webContents.setWindowOpenHandler(({ url }) => {
+      if (/^https:\/\/(discord\.com|discordapp\.com|vieservices\.top)/i.test(url)) {
+        void win.loadURL(url);
+      }
+      return { action: 'deny' };
+    });
+
     win.webContents.on('will-redirect', (event, url) => {
       if (inspectUrl(url)) event.preventDefault();
     });
@@ -235,6 +283,7 @@ export function loginVieDiscord(parentWindow: BrowserWindow | null): Promise<Vie
     win.on('closed', () => {
       if (!finished) {
         finished = true;
+        cleanup();
         resolve({
           authenticated: false,
           error: trMain('Đã đóng cửa sổ đăng nhập Discord.', 'Discord sign-in window closed.'),
@@ -341,7 +390,8 @@ export async function installVieClient(instanceId: string): Promise<{
     };
   }
 
-  const fileResp = await fetch(dlBody.data.url, {
+  const resolvedDownloadUrl = new URL(dlBody.data.url, VIE_API_BASE).toString();
+  const fileResp = await fetch(resolvedDownloadUrl, {
     signal: AbortSignal.timeout(60000),
   });
   if (!fileResp.ok) {
@@ -387,7 +437,18 @@ export async function installVieClient(instanceId: string): Promise<{
       }
     }
   }
-  fs.renameSync(tmpPath, path.join(modsDir, safeName));
+  const finalPath = path.join(modsDir, safeName);
+  try {
+    if (fs.existsSync(finalPath)) fs.unlinkSync(finalPath);
+    fs.renameSync(tmpPath, finalPath);
+  } catch {
+    fs.copyFileSync(tmpPath, finalPath);
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {
+      // ignore cleanup error
+    }
+  }
 
   const tierLabel =
     dlBody.data.tier === 'paid'

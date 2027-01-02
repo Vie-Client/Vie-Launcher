@@ -89,6 +89,7 @@ export function TitleBar({
           >
             {activeAccount ? (
               <img
+                key={activeAccount.id}
                 src={activeAccount.avatarUrl}
                 alt={activeAccount.username}
                 className="h-4 w-4 rounded-[3px] object-cover"

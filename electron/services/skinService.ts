@@ -3,8 +3,25 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { MojangSkinState, SavedSkinItem, SkinVariant } from '@shared/types';
+import { refreshMicrosoftAccount } from './authService';
 import { getAccountSecrets, loadAccountsMeta, saveAccountsMeta } from './storageService';
 import { trMain } from './i18nMain';
+
+async function getValidMojangAccessToken(accountId: string, forceRefresh = false): Promise<string | undefined> {
+  const account = loadAccountsMeta().find((a) => a.id === accountId);
+  if (!account) return undefined;
+  if (
+    account.type === 'microsoft' &&
+    (forceRefresh || (account.tokenExpiresAt !== undefined && account.tokenExpiresAt - Date.now() < 5 * 60 * 1000))
+  ) {
+    try {
+      await refreshMicrosoftAccount(accountId);
+    } catch {
+      // fall through to stored token
+    }
+  }
+  return getAccountSecrets(accountId).accessToken;
+}
 
 const MC_PROFILE_URL = 'https://api.minecraftservices.com/minecraft/profile';
 const MC_SKINS_URL = 'https://api.minecraftservices.com/minecraft/profile/skins';
@@ -177,15 +194,25 @@ export async function getActiveAccountSkin(accountId: string): Promise<MojangSki
     return { variant: 'classic', capes: [], supportsUpload: true };
   }
 
-  const secrets = getAccountSecrets(accountId);
-  if (!secrets.accessToken) {
+  const initialToken = await getValidMojangAccessToken(accountId);
+  if (!initialToken) {
     return { variant: 'classic', capes: [], supportsUpload: false };
   }
 
   try {
-    const res = await fetch(MC_PROFILE_URL, {
-      headers: { Authorization: `Bearer ${secrets.accessToken}` },
+    let res = await fetch(MC_PROFILE_URL, {
+      headers: { Authorization: `Bearer ${initialToken}` },
+      signal: AbortSignal.timeout(12000),
     });
+    if (res.status === 401 && account.type === 'microsoft') {
+      const refreshedToken = await getValidMojangAccessToken(accountId, true);
+      if (refreshedToken) {
+        res = await fetch(MC_PROFILE_URL, {
+          headers: { Authorization: `Bearer ${refreshedToken}` },
+          signal: AbortSignal.timeout(12000),
+        });
+      }
+    }
     if (!res.ok) {
       return { variant: 'classic', capes: [], supportsUpload: true };
     }
@@ -243,8 +270,8 @@ export async function applySkinToAccount(
     };
   }
 
-  const secrets = getAccountSecrets(accountId);
-  if (!secrets.accessToken) {
+  let token = await getValidMojangAccessToken(accountId);
+  if (!token) {
     throw new Error(
       trMain(
         'Không tìm thấy mã phiên để tải trang phục lên Mojang.',
@@ -254,15 +281,26 @@ export async function applySkinToAccount(
   }
 
   const pngBuf = fs.readFileSync(skin.filePath);
-  const form = new FormData();
-  form.append('variant', variant);
-  form.append('file', new Blob([pngBuf], { type: 'image/png' }), `${skin.id}.png`);
+  const uploadWithToken = (accessTok: string) => {
+    const form = new FormData();
+    form.append('variant', variant);
+    form.append('file', new Blob([pngBuf], { type: 'image/png' }), `${skin.id}.png`);
+    return fetch(MC_SKINS_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessTok}` },
+      body: form,
+      signal: AbortSignal.timeout(15000),
+    });
+  };
 
-  const res = await fetch(MC_SKINS_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${secrets.accessToken}` },
-    body: form,
-  });
+  let res = await uploadWithToken(token);
+  if (res.status === 401 && account.type === 'microsoft') {
+    const refreshed = await getValidMojangAccessToken(accountId, true);
+    if (refreshed) {
+      token = refreshed;
+      res = await uploadWithToken(token);
+    }
+  }
   if (!res.ok) {
     const txt = await res.text().catch(() => '');
     throw new Error(
@@ -290,25 +328,37 @@ export async function applySkinToAccount(
 }
 
 export async function setActiveCape(accountId: string, capeId: string | null): Promise<{ ok: boolean }> {
-  const secrets = getAccountSecrets(accountId);
-  if (!secrets.accessToken) {
+  const account = loadAccountsMeta().find((a) => a.id === accountId);
+  let token = await getValidMojangAccessToken(accountId);
+  if (!token) {
     throw new Error(
       trMain('Tài khoản này chưa hỗ trợ áo choàng Mojang.', 'This account does not support Mojang capes.'),
     );
   }
-  const res = capeId
-    ? await fetch(MC_CAPES_URL, {
-        method: 'PUT',
-        headers: {
-          Authorization: `Bearer ${secrets.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ capeId }),
-      })
-    : await fetch(MC_CAPES_URL, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${secrets.accessToken}` },
-      });
+  const sendReq = (accessTok: string) =>
+    capeId
+      ? fetch(MC_CAPES_URL, {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${accessTok}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ capeId }),
+          signal: AbortSignal.timeout(12000),
+        })
+      : fetch(MC_CAPES_URL, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessTok}` },
+          signal: AbortSignal.timeout(12000),
+        });
+  let res = await sendReq(token);
+  if (res.status === 401 && account?.type === 'microsoft') {
+    const refreshed = await getValidMojangAccessToken(accountId, true);
+    if (refreshed) {
+      token = refreshed;
+      res = await sendReq(token);
+    }
+  }
   if (!res.ok) {
     throw new Error(
       trMain(`Không thể thay đổi áo choàng (HTTP ${res.status}).`, `Unable to update cape (HTTP ${res.status}).`),

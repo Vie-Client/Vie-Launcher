@@ -43,6 +43,7 @@ const api: VieLauncherAPI = {
   exportSessionToken: (id) => ipcRenderer.invoke('accounts:exportToken', id),
   startMicrosoftDeviceLogin: () => ipcRenderer.invoke('accounts:msStart'),
   pollMicrosoftDeviceLogin: (deviceCode) => ipcRenderer.invoke('accounts:msPoll', deviceCode),
+  loginMicrosoftInteractive: () => ipcRenderer.invoke('accounts:msInteractive'),
   refreshMicrosoftAccount: (id) => ipcRenderer.invoke('accounts:msRefresh', id),
   addAuthlibAccount: (serverUrl, username, password) =>
     ipcRenderer.invoke('accounts:addAuthlib', serverUrl, username, password),

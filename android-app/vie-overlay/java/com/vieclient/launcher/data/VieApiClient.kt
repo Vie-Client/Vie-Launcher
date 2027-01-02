@@ -272,8 +272,13 @@ class VieApiClient(
                     parsed.data
                 }
 
+                val resolvedUrl = if (downloadData.url.startsWith("/")) {
+                    "${baseUrl.trimEnd('/')}${downloadData.url}"
+                } else {
+                    downloadData.url
+                }
                 val fileReq = Request.Builder()
-                    .url(downloadData.url)
+                    .url(resolvedUrl)
                     .get()
                     .build()
 

@@ -14,6 +14,7 @@ export interface AccountSecrets {
   refreshToken?: string;
   clientToken?: string;
   authServerUrl?: string;
+  msAuthMode?: 'azure' | 'live';
 }
 
 type SecretMap = Record<string, AccountSecrets>;
@@ -77,11 +78,33 @@ function readJson<T>(filename: string, fallback: T): T {
   }
 }
 
+function writeFileAtomic(file: string, data: string | Buffer, encoding?: BufferEncoding): void {
+  const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+  if (typeof data === 'string') {
+    fs.writeFileSync(tmp, data, encoding ?? 'utf-8');
+  } else {
+    fs.writeFileSync(tmp, data);
+  }
+  try {
+    fs.renameSync(tmp, file);
+  } catch {
+    try {
+      if (fs.existsSync(file)) fs.unlinkSync(file);
+      fs.renameSync(tmp, file);
+    } catch {
+      fs.copyFileSync(tmp, file);
+      try {
+        fs.unlinkSync(tmp);
+      } catch {
+        // ignore cleanup error
+      }
+    }
+  }
+}
+
 function writeJson<T>(filename: string, data: T): void {
   const file = path.join(getDataDir(), filename);
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf-8');
-  fs.renameSync(tmp, file);
+  writeFileAtomic(file, JSON.stringify(data, null, 2), 'utf-8');
 }
 
 export function loadSettings(): LauncherSettings {
@@ -145,17 +168,23 @@ export function saveAccountsMeta(accounts: AccountProfile[]): void {
   writeJson('accounts-meta.json', accounts);
 }
 
+let lastKnownSecretMap: SecretMap | null = null;
+
 function loadSecretMap(): SecretMap {
   const file = path.join(getDataDir(), 'tokens.enc');
-  if (!fs.existsSync(file)) return {};
+  if (!fs.existsSync(file)) return lastKnownSecretMap ? { ...lastKnownSecretMap } : {};
   try {
     const raw = fs.readFileSync(file);
-    if (raw.length < 4) return {};
+    if (raw.length < 4) return lastKnownSecretMap ? { ...lastKnownSecretMap } : {};
     const header = raw.subarray(0, 4).toString('ascii');
     if (header === 'SAF1') {
-      if (!safeStorage.isEncryptionAvailable()) return {};
+      if (!safeStorage.isEncryptionAvailable()) {
+        return lastKnownSecretMap ? { ...lastKnownSecretMap } : {};
+      }
       const decrypted = safeStorage.decryptString(raw.subarray(4));
-      return JSON.parse(decrypted) as SecretMap;
+      const parsed = JSON.parse(decrypted) as SecretMap;
+      lastKnownSecretMap = parsed;
+      return parsed;
     }
     if (header === 'AES1') {
       const iv = raw.subarray(4, 16);
@@ -164,16 +193,25 @@ function loadSecretMap(): SecretMap {
       const decipher = crypto.createDecipheriv(FALLBACK_ALGO, getFallbackKey(), iv);
       decipher.setAuthTag(tag);
       const plain = Buffer.concat([decipher.update(ct), decipher.final()]).toString('utf-8');
-      return JSON.parse(plain) as SecretMap;
+      const parsed = JSON.parse(plain) as SecretMap;
+      lastKnownSecretMap = parsed;
+      return parsed;
     }
-    return {};
+    return lastKnownSecretMap ? { ...lastKnownSecretMap } : {};
   } catch {
-    return {};
+    try {
+      const bak = `${file}.corrupt.bak`;
+      if (!fs.existsSync(bak)) fs.copyFileSync(file, bak);
+    } catch {
+      // ignore backup failure
+    }
+    return lastKnownSecretMap ? { ...lastKnownSecretMap } : {};
   }
 }
 
 function saveSecretMap(map: SecretMap): void {
   const file = path.join(getDataDir(), 'tokens.enc');
+  lastKnownSecretMap = { ...map };
   const plain = JSON.stringify(map);
   let out: Buffer;
   if (safeStorage.isEncryptionAvailable()) {
@@ -185,9 +223,7 @@ function saveSecretMap(map: SecretMap): void {
     const tag = cipher.getAuthTag();
     out = Buffer.concat([Buffer.from('AES1', 'ascii'), iv, tag, ct]);
   }
-  const tmp = `${file}.tmp`;
-  fs.writeFileSync(tmp, out);
-  fs.renameSync(tmp, file);
+  writeFileAtomic(file, out);
 }
 
 export function getAccountSecrets(accountId: string): AccountSecrets {

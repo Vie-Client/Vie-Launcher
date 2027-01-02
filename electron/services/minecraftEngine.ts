@@ -486,13 +486,43 @@ export async function launchInstance(
     }
     if (
       account.type === 'microsoft' &&
-      account.tokenExpiresAt &&
-      account.tokenExpiresAt - Date.now() < 15 * 60 * 1000
+      (!account.tokenExpiresAt || account.tokenExpiresAt - Date.now() < 15 * 60 * 1000)
     ) {
       emitLog('system', trMain('Đang tự động làm mới phiên Microsoft...', 'Refreshing Microsoft session automatically...'));
-      account = await refreshMicrosoftAccount(account.id);
+      try {
+        account = await refreshMicrosoftAccount(account.id);
+      } catch (refreshErr) {
+        const stillValid = Boolean(account.tokenExpiresAt && account.tokenExpiresAt > Date.now() + 60_000);
+        if (!stillValid) {
+          throw refreshErr;
+        }
+        emitLog(
+          'warn',
+          trMain(
+            'Không thể làm mới phiên Microsoft ngay lúc này; tiếp tục dùng mã phiên hiện tại.',
+            'Unable to refresh Microsoft session right now; continuing with current valid token.',
+          ),
+        );
+      }
     }
     const secrets = getAccountSecrets(account.id);
+    if (account.type !== 'offline' && (!secrets.accessToken || secrets.accessToken === '0')) {
+      throw new Error(
+        trMain(
+          'Không tìm thấy mã phiên đăng nhập cho tài khoản này. Hãy đăng nhập lại trong mục Tài khoản.',
+          'Missing stored access token for this account. Please sign in again on the Accounts page.',
+        ),
+      );
+    }
+    if (account.type === 'session_token' && account.tokenExpiresAt && account.tokenExpiresAt < Date.now()) {
+      emitLog(
+        'warn',
+        trMain(
+          'Mã phiên đang chọn đã hết hạn; máy chủ online có thể từ chối kết nối.',
+          'Selected session token is expired; online servers may reject authentication.',
+        ),
+      );
+    }
     const accessToken = secrets.accessToken ?? '0';
 
     // 2. Java runtime
@@ -606,13 +636,27 @@ export async function launchInstance(
     const nativeJars: string[] = [];
     const libTasks: Array<{ url: string; dest: string; sha1?: string; isNative: boolean }> = [];
     const seenLibPaths = new Set<string>();
+    const seenArtifactCoords = new Set<string>();
+
+    const getArtifactKey = (coord?: string): string | null => {
+      if (!coord) return null;
+      const parts = coord.split(':');
+      if (parts.length < 3) return null;
+      return parts.length >= 4 ? `${parts[0]}:${parts[1]}:${parts[3]}` : `${parts[0]}:${parts[1]}`;
+    };
 
     for (const lib of mergedLibs) {
       if (!rulesAllow(lib.rules)) continue;
+      const artKey = getArtifactKey(lib.name);
+      if (artKey && seenArtifactCoords.has(artKey)) {
+        // Keep earlier entry (Fabric libraries take precedence over Vanilla duplicates)
+        continue;
+      }
       if (lib.downloads?.artifact) {
         const dest = path.join(librariesDir, lib.downloads.artifact.path);
         if (!seenLibPaths.has(dest)) {
           seenLibPaths.add(dest);
+          if (artKey) seenArtifactCoords.add(artKey);
           libTasks.push({
             url: lib.downloads.artifact.url,
             dest,
@@ -628,6 +672,7 @@ export async function launchInstance(
         const fullUrl = `${base.replace(/\/+$/, '')}/${rel}`;
         if (!seenLibPaths.has(dest)) {
           seenLibPaths.add(dest);
+          if (artKey) seenArtifactCoords.add(artKey);
           libTasks.push({ url: fullUrl, dest, isNative: false });
           classpathEntries.push(dest);
         }
@@ -669,10 +714,22 @@ export async function launchInstance(
         emitLog(
           'warn',
           trMain(
-            `C11 SHA-1 phát hiện ${vr.failed} tệp lệch mã kiểm tra, sẽ tải lại.`,
-            `C11 SHA-1 detected ${vr.failed} mismatched files; re-downloading.`,
+            `C11 SHA-1 phát hiện ${vr.failed} tệp lệch mã kiểm tra, đang tải lại...`,
+            `C11 SHA-1 detected ${vr.failed} mismatched files; re-downloading...`,
           ),
         );
+        for (const task of libTasks) {
+          if (!task.sha1 || !fs.existsSync(task.dest)) continue;
+          const actual = crypto.createHash('sha1').update(fs.readFileSync(task.dest)).digest('hex');
+          if (actual.toLowerCase() !== task.sha1.toLowerCase()) {
+            try {
+              fs.unlinkSync(task.dest);
+            } catch {
+              // ignore
+            }
+            await downloadFile(task.url, task.dest, task.sha1);
+          }
+        }
       } else if (vr) {
         emitLog(
           'system',
@@ -779,13 +836,13 @@ export async function launchInstance(
     jvmArgs.push(
       `-Djava.library.path=${nativesDir}`,
       `-Dminecraft.launcher.brand=VieLauncher`,
-      `-Dminecraft.launcher.version=1.0.0`,
+      `-Dminecraft.launcher.version=${app.getVersion()}`,
       '-cp',
       classpathEntries.join(cpSep),
       mainClass,
     );
 
-    const userType = account.type === 'offline' ? 'legacy' : 'msa';
+    const userType = account.type === 'offline' ? 'legacy' : account.type === 'authlib' ? 'mojang' : 'msa';
     const gameArgs: string[] = [
       '--username', account.username,
       '--version', inst.loader === 'fabric' ? `fabric-${fabricVersionUsed}-${inst.mcVersion}` : inst.mcVersion,
@@ -928,6 +985,13 @@ export async function launchInstance(
         ),
       );
       runningChild = null;
+      if (runningBooster && !runningBooster.killed) {
+        try {
+          runningBooster.kill();
+        } catch {
+          // ignore
+        }
+      }
       runningBooster = null;
       runningInstanceId = null;
       callbacks.onStateChange?.(null);
@@ -947,6 +1011,13 @@ export async function launchInstance(
         ),
       );
       runningChild = null;
+      if (runningBooster && !runningBooster.killed) {
+        try {
+          runningBooster.kill();
+        } catch {
+          // ignore
+        }
+      }
       runningBooster = null;
       runningInstanceId = null;
       callbacks.onStateChange?.(null);

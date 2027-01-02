@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Check,
@@ -29,23 +29,26 @@ const TABS: Array<{ id: AccountType; labelKey: TranslationKey; icon: React.Compo
   { id: 'offline', labelKey: 'accountTypeOffline', icon: UserRound },
 ];
 
+function formatIpcError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const cleaned = raw
+    .replace(/^Error invoking remote method '[^']+':\s*/i, '')
+    .replace(/^Error:\s*/i, '')
+    .trim();
+  return cleaned || fallback;
+}
+
 export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdded }: AddAccountModalProps) {
   const { t } = useI18n();
   const [tab, setTab] = useState<AccountType>(initialTab);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    if (open) {
-      setTab(initialTab);
-      setError('');
-    }
-  }, [open, initialTab]);
-
   // Microsoft Device Flow
   const [msFlow, setMsFlow] = useState<MicrosoftDeviceFlow | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
-  const pollRef = useRef<number | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+  const pollEpochRef = useRef<number>(0);
 
   // Session token
   const [sessionInput, setSessionInput] = useState('');
@@ -58,52 +61,111 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
   // Offline
   const [offlineName, setOfflineName] = useState('');
 
-  useEffect(() => {
-    return () => {
-      if (pollRef.current) window.clearInterval(pollRef.current);
-    };
+  const stopMsPolling = useCallback(() => {
+    pollEpochRef.current += 1;
+    if (pollTimerRef.current !== null) {
+      window.clearTimeout(pollTimerRef.current);
+      pollTimerRef.current = null;
+    }
   }, []);
 
   useEffect(() => {
-    if (!open && pollRef.current) {
-      window.clearInterval(pollRef.current);
-      pollRef.current = null;
+    if (open) {
+      setTab(initialTab);
+      setError('');
+    } else {
+      stopMsPolling();
       setMsFlow(null);
       setError('');
       setLoading(false);
     }
-  }, [open]);
+  }, [open, initialTab, stopMsPolling]);
 
-  const startMsLogin = async () => {
+  useEffect(() => {
+    return () => {
+      stopMsPolling();
+    };
+  }, [stopMsPolling]);
+
+  const handleTabSwitch = (nextTab: AccountType) => {
+    if (nextTab !== tab) {
+      stopMsPolling();
+      setMsFlow(null);
+      setLoading(false);
+      setError('');
+      setTab(nextTab);
+    }
+  };
+
+  const startMsInteractive = async () => {
+    stopMsPolling();
+    setMsFlow(null);
+    setError('');
+    setLoading(true);
+    try {
+      const acc = await window.vieLauncher.loginMicrosoftInteractive();
+      onAdded(acc);
+      onClose();
+    } catch (err) {
+      setError(formatIpcError(err, t('authMsFailed')));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const startMsDeviceLogin = async () => {
+    stopMsPolling();
     setError('');
     setLoading(true);
     try {
       const flow = await window.vieLauncher.startMicrosoftDeviceLogin();
       setMsFlow(flow);
-      if (pollRef.current) window.clearInterval(pollRef.current);
-      pollRef.current = window.setInterval(async () => {
-        try {
-          const res = await window.vieLauncher.pollMicrosoftDeviceLogin(flow.deviceCode);
-          if (res.status === 'complete' && res.account) {
-            if (pollRef.current) window.clearInterval(pollRef.current);
-            pollRef.current = null;
-            setLoading(false);
-            setMsFlow(null);
-            onAdded(res.account);
-            onClose();
-          } else if (res.status === 'error') {
-            if (pollRef.current) window.clearInterval(pollRef.current);
-            pollRef.current = null;
-            setLoading(false);
-            setError(res.error ?? t('authMsFailed'));
-          }
-        } catch {
-          // keep polling briefly
+      const epoch = ++pollEpochRef.current;
+      const expiresAt = Date.now() + Math.max(60, flow.expiresIn) * 1000;
+      let intervalSec = Math.max(5, flow.interval);
+
+      const scheduleNext = () => {
+        if (pollEpochRef.current !== epoch) return;
+        if (Date.now() >= expiresAt) {
+          setLoading(false);
+          setMsFlow(null);
+          setError(t('authMsExpired'));
+          return;
         }
-      }, Math.max(4, flow.interval) * 1000);
+        pollTimerRef.current = window.setTimeout(async () => {
+          if (pollEpochRef.current !== epoch) return;
+          try {
+            const res = await window.vieLauncher.pollMicrosoftDeviceLogin(flow.deviceCode);
+            if (pollEpochRef.current !== epoch) return;
+            if (res.status === 'complete' && res.account) {
+              stopMsPolling();
+              setLoading(false);
+              setMsFlow(null);
+              onAdded(res.account);
+              onClose();
+              return;
+            }
+            if (res.status === 'error') {
+              stopMsPolling();
+              setLoading(false);
+              setMsFlow(null);
+              setError(res.error ?? t('authMsFailed'));
+              return;
+            }
+            if (res.slowDown) {
+              intervalSec = Math.min(30, intervalSec + 5);
+            }
+          } catch {
+            // Keep polling on transient network errors until expiresAt
+          }
+          scheduleNext();
+        }, intervalSec * 1000);
+      };
+
+      scheduleNext();
     } catch (err) {
       setLoading(false);
-      setError(err instanceof Error ? err.message : t('authMsStartFailed'));
+      setError(formatIpcError(err, t('authMsStartFailed')));
     }
   };
 
@@ -116,7 +178,7 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
       onAdded(acc);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('authSessionInvalid'));
+      setError(formatIpcError(err, t('authSessionInvalid')));
     } finally {
       setLoading(false);
     }
@@ -131,7 +193,7 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
       onAdded(acc);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('authAuthlibFailed'));
+      setError(formatIpcError(err, t('authAuthlibFailed')));
     } finally {
       setLoading(false);
     }
@@ -146,7 +208,7 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
       onAdded(acc);
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('authOfflineInvalid'));
+      setError(formatIpcError(err, t('authOfflineInvalid')));
     } finally {
       setLoading(false);
     }
@@ -190,10 +252,7 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
                 return (
                   <button
                     key={id}
-                    onClick={() => {
-                      setTab(id);
-                      setError('');
-                    }}
+                    onClick={() => handleTabSwitch(id)}
                     className={`relative flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-[11.5px] font-semibold transition-colors ${
                       active ? 'text-ink-primary' : 'text-ink-secondary hover:text-ink-primary'
                     }`}
@@ -226,14 +285,24 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
                     <p className="mb-4 text-xs text-ink-secondary">
                       {t('authMsIntro')}
                     </p>
-                    <button
-                      onClick={() => void startMsLogin()}
-                      disabled={loading}
-                      className="inline-flex items-center gap-2 rounded-lg bg-crimson px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-crimson-hover disabled:opacity-60"
-                    >
-                      {loading ? <LotusSpinner size={15} /> : <ShieldCheck className="h-4 w-4" />}
-                      <span>{t('authMsGenerateBtn')}</span>
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-2.5">
+                      <button
+                        onClick={() => void startMsInteractive()}
+                        disabled={loading}
+                        className="inline-flex items-center gap-2 rounded-lg bg-crimson px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-crimson-hover disabled:opacity-60"
+                      >
+                        {loading ? <LotusSpinner size={15} /> : <ShieldCheck className="h-4 w-4" />}
+                        <span>{t('authMsBrowserBtn')}</span>
+                      </button>
+                      <button
+                        onClick={() => void startMsDeviceLogin()}
+                        disabled={loading}
+                        className="inline-flex items-center gap-2 rounded-lg border border-white/[0.12] bg-white/[0.06] px-4 py-2 text-xs font-medium text-ink-primary transition-colors hover:bg-white/[0.12] disabled:opacity-60"
+                      >
+                        <KeyRound className="h-3.5 w-3.5" />
+                        <span>{t('authMsGenerateBtn')}</span>
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-4 rounded-lg border border-bronze/30 bg-well p-5 text-center">
@@ -284,6 +353,11 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
                     rows={4}
                     value={sessionInput}
                     onChange={(e) => setSessionInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && sessionInput.trim().length >= 10 && !loading) {
+                        void handleSessionSubmit();
+                      }
+                    }}
                     placeholder={t('authSessionPlaceholder')}
                     className="w-full resize-none rounded-lg border border-line bg-well p-3 font-mono text-xs text-ink-primary placeholder:text-ink-muted focus:border-bronze focus:outline-none"
                   />
@@ -356,6 +430,11 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
                       type="password"
                       value={authPass}
                       onChange={(e) => setAuthPass(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && authUser.trim() && authPass && !loading) {
+                          void handleAuthlibSubmit();
+                        }
+                      }}
                       className="w-full rounded-lg border border-line bg-well px-3 py-2 text-xs text-ink-primary focus:border-bronze focus:outline-none"
                     />
                   </div>
@@ -390,7 +469,11 @@ export function AddAccountModal({ open, initialTab = 'microsoft', onClose, onAdd
                     onChange={(e) => setOfflineName(e.target.value)}
                     placeholder={t('authOfflinePlaceholder')}
                     maxLength={16}
-                    onKeyDown={(e) => e.key === 'Enter' && void handleOfflineSubmit()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && offlineName.trim().length >= 3 && !loading) {
+                        void handleOfflineSubmit();
+                      }
+                    }}
                     className="w-full rounded-lg border border-line bg-well px-3 py-2 text-xs text-ink-primary placeholder:text-ink-muted focus:border-bronze focus:outline-none"
                   />
                 </div>

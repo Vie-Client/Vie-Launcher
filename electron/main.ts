@@ -24,6 +24,7 @@ import {
   addSessionTokenAccount,
   exportSessionToken,
   listAccounts,
+  loginMicrosoftInteractive,
   pollMicrosoftDeviceLogin,
   refreshMicrosoftAccount,
   removeAccount,
@@ -546,6 +547,7 @@ function registerIpcHandlers(): void {
   ipcMain.handle('accounts:exportToken', (_e, id: string) => exportSessionToken(id));
   ipcMain.handle('accounts:msStart', () => startMicrosoftDeviceLogin());
   ipcMain.handle('accounts:msPoll', (_e, deviceCode: string) => pollMicrosoftDeviceLogin(deviceCode));
+  ipcMain.handle('accounts:msInteractive', () => loginMicrosoftInteractive(mainWindow));
   ipcMain.handle('accounts:msRefresh', (_e, id: string) => refreshMicrosoftAccount(id));
   ipcMain.handle('accounts:addAuthlib', (_e, serverUrl: string, username: string, password: string) =>
     addAuthlibAccount(serverUrl, username, password),

@@ -358,7 +358,7 @@ export function SettingsPage({
                 <div className="flex items-center gap-2">
                   <span className="text-[13.5px] font-semibold text-ink-primary">{t('aboutTitle')}</span>
                   <span className="rounded bg-jade-soft px-1.5 py-0.5 font-mono text-[10px] font-medium text-[#86EFAC]">
-                    v1.0.0
+                    v1.1.1
                   </span>
                 </div>
                 <p className="mt-1 text-[11.5px] leading-relaxed text-ink-secondary">{t('aboutDesc')}</p>

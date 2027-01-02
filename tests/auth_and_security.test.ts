@@ -10,8 +10,11 @@ vi.mock('electron', () => ({
 }));
 
 import {
+  DEFAULT_AZURE_CLIENT_ID,
   extractJwtExpiryMs,
+  formatXstsError,
   generateOfflineUuid,
+  getAzureClientId,
   parseSessionTokenInput,
 } from '../electron/services/authService';
 import { sanitizeGameLog } from '../electron/services/fpsOptimizer';
@@ -34,12 +37,24 @@ describe('Auth & Security', () => {
     expect(extractJwtExpiryMs('not-a-jwt')).toBeUndefined();
   });
 
-  it('parses session token from raw string, JSON, and colon format', () => {
+  it('parses session token from raw string, JSON, query, and colon format', () => {
     const tok = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3OCJ9.sigpart1234567890';
     expect(parseSessionTokenInput(tok)).toBe(tok);
     expect(parseSessionTokenInput(`Bearer ${tok}`)).toBe(tok);
+    expect(parseSessionTokenInput(`"${tok}"`)).toBe(tok);
+    expect(parseSessionTokenInput(`access_token=${tok}`)).toBe(tok);
     expect(parseSessionTokenInput(JSON.stringify({ accessToken: tok }))).toBe(tok);
     expect(parseSessionTokenInput(`PlayerOne:0000000000000000:${tok}`)).toBe(tok);
+    expect(parseSessionTokenInput(`0000000000000000:${tok}`)).toBe(tok);
+    expect(() => parseSessionTokenInput('   ')).toThrow();
+  });
+
+  it('uses a valid Entra v2.0 GUID client ID and maps XSTS error codes clearly', () => {
+    expect(DEFAULT_AZURE_CLIENT_ID).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+    expect(DEFAULT_AZURE_CLIENT_ID).not.toBe('00000000402b5328');
+    expect(getAzureClientId()).toBe(DEFAULT_AZURE_CLIENT_ID);
+    expect(formatXstsError(2148916233)).toMatch(/Xbox/i);
+    expect(formatXstsError(2148916238)).toMatch(/Family/i);
   });
 
   it('redacts tokens, JWTs, emails, IPv4, and user paths in crash logs', () => {

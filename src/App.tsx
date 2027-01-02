@@ -99,12 +99,16 @@ export function App() {
   };
 
   const notify = (text: string, isError = false) => {
+    const cleanText = text
+      .replace(/^Error invoking remote method '[^']+':\s*/i, '')
+      .replace(/^Error:\s*/i, '')
+      .trim() || text;
     soundEngine.playToast(isError);
     const id = Date.now();
-    setToast({ id, text, isError });
+    setToast({ id, text: cleanText, isError });
     window.setTimeout(() => {
       setToast((cur) => (cur?.id === id ? null : cur));
-    }, 2800);
+    }, 3200);
   };
 
   useEffect(() => {

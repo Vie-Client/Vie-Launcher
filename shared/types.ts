@@ -81,6 +81,7 @@ export interface MicrosoftDeviceFlow {
 
 export interface MicrosoftPollResult {
   status: 'pending' | 'complete' | 'error';
+  slowDown?: boolean;
   account?: AccountProfile;
   error?: string;
 }
@@ -358,6 +359,7 @@ export interface VieLauncherAPI {
   exportSessionToken: (id: string) => Promise<string>;
   startMicrosoftDeviceLogin: () => Promise<MicrosoftDeviceFlow>;
   pollMicrosoftDeviceLogin: (deviceCode: string) => Promise<MicrosoftPollResult>;
+  loginMicrosoftInteractive: () => Promise<AccountProfile>;
   refreshMicrosoftAccount: (id: string) => Promise<AccountProfile>;
   addAuthlibAccount: (serverUrl: string, username: string, password: string) => Promise<AccountProfile>;
 
